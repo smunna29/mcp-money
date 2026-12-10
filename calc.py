@@ -1,0 +1,134 @@
+"""Calcoli di mcp-money: dai saldi di fine mese ricava entrate, spese e risparmi.
+
+spesa del mese = saldi totali a inizio mese + entrate (+/- giroconti tra persone) - saldi totali a fine mese
+Le valute estere (sterline, dollari) e i buoni pasto sono convertiti in euro con i valori del mese, sia
+a inizio che a fine mese, così le variazioni del cambio non finiscono tra le spese.
+"""
+OWNERS = ("sergio", "laura", "insieme")
+KINDS = ("banca", "contanti", "da_parte")
+CURS = ("EUR", "GBP", "USD", "BUONI")
+RATE_FIELD = {"GBP": "fx_gbp", "USD": "fx_usd", "BUONI": "fx_buoni"}
+DEFAULT_RATE = {"GBP": 1.0, "USD": 1.0, "BUONI": 7.0}
+
+
+def prev_month(m: str) -> str:
+    y, mo = int(m[:4]), int(m[5:7])
+    return f"{y - 1}-12" if mo == 1 else f"{y}-{mo - 1:02d}"
+
+
+def months_of(year: int) -> list[str]:
+    return [f"{year}-{i:02d}" for i in range(1, 13)]
+
+
+def _num(v, default=0.0) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def rate(cur: str, month: str, fx: dict) -> float:
+    """Valore in euro di 1 unità di 'cur' nel mese (se manca, l'ultimo noto prima; poi il valore predefinito)."""
+    if cur not in RATE_FIELD:
+        return 1.0
+    table = fx.get(cur, {})
+    if _num(table.get(month)) > 0:
+        return _num(table[month])
+    older = [k for k in table if k <= month and _num(table[k]) > 0]
+    return _num(table[max(older)]) if older else DEFAULT_RATE[cur]
+
+
+def _balance(snaps: dict, acc_id: str, month: str):
+    """(saldo, valuta) più recente <= month, oppure None."""
+    ks = [m for (a, m) in snaps if a == acc_id and m <= month]
+    return snaps[(acc_id, max(ks))] if ks else None
+
+
+def month_report(month, accounts, snaps, fx, movs) -> dict:
+    prev = prev_month(month)
+    closed = any(m == month for (_, m) in snaps)
+    has_base = any(m <= prev for (_, m) in snaps)
+    rates = {c: rate(c, month, fx) for c in RATE_FIELD}
+    zero = lambda: dict(start=0.0, end=0.0, income=0.0, big=0.0, saved=0.0, giro=0.0)
+    per = {o: zero() for o in OWNERS}
+    kinds = {k: 0.0 for k in KINDS}
+    accs = []
+    for a in accounts:
+        now = _balance(snaps, a["id"], month)
+        if now is None:
+            continue
+        before = _balance(snaps, a["id"], prev) or now  # conto nuovo: si assume aperto con questo saldo
+        explicit = (a["id"], month) in snaps
+        k_now, k_prev = rates.get(now[1], 1.0), rates.get(before[1], 1.0)
+        o = a.get("owner") if a.get("owner") in OWNERS else "insieme"
+        per[o]["start"] += before[0] * k_prev
+        per[o]["end"] += now[0] * k_now
+        kd = a.get("kind") if a.get("kind") in KINDS else "banca"
+        kinds[kd] += now[0] * k_now
+        if kd == "da_parte":
+            per[o]["saved"] += now[0] * k_now - before[0] * k_prev
+        accs.append({"id": a["id"], "now": now[0], "cur": now[1], "prev": before[0], "prev_cur": before[1],
+                     "explicit": explicit, "eur": now[0] * k_now})
+    for mv in movs:
+        if mv.get("month") != month:
+            continue
+        o = mv.get("owner") if mv.get("owner") in OWNERS else "insieme"
+        amt = _num(mv.get("amount"))
+        if mv.get("type") == "giro":  # soldi passati da una persona all'altra: non sono spese né entrate
+            t = mv.get("to_owner") if mv.get("to_owner") in OWNERS else "insieme"
+            per[o]["giro"] -= amt
+            per[t]["giro"] += amt
+        elif mv.get("type") == "entrata":
+            per[o]["income"] += amt
+        else:
+            per[o]["big"] += amt
+    ready = closed and has_base
+    tot = zero()
+    for o in OWNERS:
+        p = per[o]
+        p["spent"] = p["start"] + p["income"] + p["giro"] - p["end"] if ready else None
+        p["rest"] = (p["spent"] - p["big"]) if ready else None
+        for k in tot:
+            tot[k] += p[k]
+    tot["spent"] = tot["start"] + tot["income"] + tot["giro"] - tot["end"] if ready else None
+    tot["rest"] = (tot["spent"] - tot["big"]) if ready else None
+    reason = "no_snapshot" if not closed else ("no_base" if not has_base else None)
+    return {"month": month, "closed": closed, "ready": ready, "reason": reason, "rates": rates,
+            "per": per, "total": tot, "kinds": kinds, "accounts": accs}
+
+
+def build_state(year: int, accounts, snapshots, months_rows, movements, recurring) -> dict:
+    snaps = {}
+    acc_cur = {a["id"]: (a.get("currency") if a.get("currency") in CURS else "EUR") for a in accounts}
+    for s in snapshots:
+        if s.get("balance") is None:
+            continue
+        cur = s.get("currency") if s.get("currency") in CURS else acc_cur.get(s["account_id"], "EUR")
+        snaps[(s["account_id"], s["month"])] = (_num(s["balance"]), cur)
+    fx = {c: {m["id"]: _num(m.get(f)) for m in months_rows if _num(m.get(f)) > 0} for c, f in RATE_FIELD.items()}
+    keys = [f"{year - 1}-12"] + months_of(year)
+    reports = {m: month_report(m, accounts, snaps, fx, movements) for m in keys[1:]}
+    base = month_report(keys[0], accounts, snaps, fx, [])
+    year_tot = dict(income=0.0, spent=0.0, big=0.0, rest=0.0, saved=0.0)
+    by_owner = {o: dict(income=0.0, spent=0.0, big=0.0, saved=0.0) for o in OWNERS}
+    for r in reports.values():
+        if not r["ready"]:
+            continue
+        for k in year_tot:
+            year_tot[k] += r["total"][k]
+        for o in OWNERS:
+            for k in by_owner[o]:
+                by_owner[o][k] += r["per"][o][k]
+    last = [r for r in reports.values() if r["closed"]]
+    return {
+        "year": year,
+        "accounts": sorted(accounts, key=lambda a: (a.get("sort") or 0, a.get("name") or "")),
+        "recurring": recurring,
+        "movements": [m for m in movements if str(m.get("month", "")).startswith(str(year))],
+        "fx": fx,
+        "months": reports,
+        "base": {"month": keys[0], "closed": base["closed"], "total": base["total"]["end"], "accounts": base["accounts"]},
+        "year_total": year_tot,
+        "year_by_owner": by_owner,
+        "current_total": last[-1]["total"]["end"] if last else (base["total"]["end"] if base["closed"] else None),
+    }
