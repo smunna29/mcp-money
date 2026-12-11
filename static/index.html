@@ -121,7 +121,7 @@ function summaryCard(r){
     return c}
   const t=r.total,live=st.month===nowM(),prov=live||t.pending>0.005;
   if(prov)c.firstChild.append(h("span",{class:"s"},live?"in corso · aggiornato all'ultimo saldo":"provvisorio"));
-  const d0=st.d,main=d0.accounts.find(a=>a.quick&&a.owner==="sergio"&&a.active!==false)||d0.accounts.find(a=>a.quick&&a.active!==false);
+  const d0=st.d,act0=d0.accounts.filter(a=>a.active!==false),main=act0.find(a=>a.quick&&a.owner==="sergio")||act0.find(a=>a.quick)||act0.find(a=>a.owner==="sergio"&&/sella/i.test(a.name))||act0.find(a=>a.owner==="sergio"&&a.kind==="banca");
   const mx=main&&r.accounts.find(z=>z.id===main.id),ps=r.per.sergio;
   const tot=tile(prov?"Totale adesso":"Totale a fine mese",fmt(t.end),"");
   const bank=tile("Saldi banche",fmt(r.kinds.banca),"");

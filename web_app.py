@@ -284,10 +284,13 @@ async def api_import(request: Request):
         ex = by_name.get(name.lower())
         if ex:
             ids[name.lower()] = ex["id"]
-            if "reserved" in a:  # aggiorna solo la quota accantonata dei conti già presenti
-                ex["reserved"] = _reserved(a.get("reserved"))
-                ex["reserved_label"] = str(a.get("reserved_label") or "").strip()[:40] or None
-                ex.setdefault("quick", False)
+            if "reserved" in a or a.get("quick"):  # aggiorna quota accantonata e conto rapido dei conti già presenti
+                if "reserved" in a:
+                    ex["reserved"] = _reserved(a.get("reserved"))
+                    ex["reserved_label"] = str(a.get("reserved_label") or "").strip()[:40] or None
+                ex["quick"] = bool(ex.get("quick")) or bool(a.get("quick"))
+                ex.setdefault("reserved", 0)
+                ex.setdefault("reserved_label", None)
                 upd.append(ex)
             continue
         order += 1
