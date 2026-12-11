@@ -110,7 +110,7 @@ function viewMese(){
   if(r){box.append(summaryCard(r))}
   else box.append(h("div",{class:"card"},h("h3",{},"Saldi di partenza"),h("p",{class:"sub"},"Questo è il mese da cui si parte: inserisci i saldi di fine "+MESI[+m.slice(5)-1]+" "+m.slice(0,4)+". Dal mese dopo calcolo entrate e spese.")));
   box.append(balancesCard(m,r));
-  if(r&&!(r.closed&&!r.ready&&r.reason==="no_base"&&d.months[prevM(m)]===undefined))box.append(movCard("entrata",m),movCard("spesa",m),movCard("giro",m));
+  if(r&&!(r.closed&&!r.ready&&r.reason==="no_base"&&d.months[prevM(m)]===undefined))box.append(movCard("entrata",m),movCard("spesa",m),movCard("giro",m),movCard("escluso",m));
   return box}
 function summaryCard(r){
   const c=h("div",{class:"card"});c.append(h("h3",{},"Riepilogo del mese"));
@@ -127,13 +127,14 @@ function summaryCard(r){
   const bank=tile("Saldi banche",fmt(r.banks),"");
   c.append(h("div",{class:"tiles"},
     mx?tile("Saldo mio",fmt(mx.eur-(main.reserved||0)),""):tot,
-    mx?tile("Messo da parte (mio)",sgn(ps.saved),cl(ps.saved)):tile("Messo da parte",sgn(t.saved),cl(t.saved)),
+    mx?(ps.pending>0.005?tile("Messo da parte (previsto)",sgn(ps.saved+ps.pending),cl(ps.saved+ps.pending)):tile("Messo da parte (mio)",sgn(ps.saved),cl(ps.saved))):(t.pending>0.005?tile("Messo da parte (previsto)",sgn(t.saved+t.pending),cl(t.saved+t.pending)):tile("Messo da parte",sgn(t.saved),cl(t.saved))),
     mx?tot:null,mx?bank:null,
     tile(prov?"Entrate arrivate":"Entrate",fmt(t.income),"pos"),tile(prov?"Spese finora":"Spese del mese",fmt(t.spent),t.spent>=0?"neg":"pos")));
+  if(mx&&ps.pending>0.005)c.append(h("div",{class:"sub"},"Messo da parte ora: ",h("b",{class:cl(ps.saved)},sgn(ps.saved))," + entrate in arrivo "+fmt(ps.pending)+" = previsto a fine mese."));
   if(mx)c.append(h("div",{class:"sub"},"Saldi banche = "+main.name+" come lo leggi in banca + i conti in banca di Laura + il salvadanaio (senza contanti e carte)."));
   if(mx&&(main.reserved||0)>0)c.append(h("div",{class:"sub"},"Saldo in banca "+fmt(mx.eur)+" − "+fmt(main.reserved)+" "+(main.reserved_label||"accantonati")));
 
-  if(t.pending>0.005)c.append(h("div",{class:"sub"},"⏳ Entrate in arrivo: ",h("b",{class:"pos"},fmt(t.pending)),". Quando arrivano, il totale sarà circa ",h("b",{},fmt(t.end+t.pending)),". Se sono già sul conto, tocca ✓ nella lista entrate."));
+  if(t.pending>0.005)c.append(h("div",{class:"sub"},"⏳ Entrate in arrivo: ",h("b",{class:"pos"},fmt(t.pending)),". Quando arrivano, il totale sarà circa ",h("b",{},fmt(t.end+t.pending)),". Tocca ✓ solo quando l'importo è già nel saldo di Sella: se lo segni prima, le spese risultano gonfiate."));
   if(live&&t.spent>0){const n=new Date(),day=n.getDate(),dim=new Date(n.getFullYear(),n.getMonth()+1,0).getDate();c.append(h("div",{class:"sub"},"≈ "+fmt(t.spent/day)+" al giorno · di questo passo circa "+fmt(t.spent/day*dim)+" a fine mese"))}
   c.append(h("div",{class:"sub"},"Spese segnate da te: "+fmt(t.big)+" · altre spese non segnate: ",h("b",{class:t.rest<0?"warn":""},fmt(t.rest))));
   if(t.rest<-0.005)c.append(h("div",{class:"sub warn"},"⚠ Le spese segnate superano quelle calcolate: controlla saldi, entrate o giroconti."));
@@ -143,6 +144,7 @@ function summaryCard(r){
   tb.append(h("tr",{class:"tot"},h("td",{},"Totale"),h("td",{class:"pos"},fmt(t.income)),h("td",{class:t.spent>=0?"neg":"pos"},fmt(t.spent)),h("td",{class:cl(t.saved)},sgn(t.saved))));
   c.append(tb);
   for(const x of r.accounts){if(!(x.extra>0))continue;const ac=d0.accounts.find(z=>z.id===x.id);if(ac)c.append(h("div",{class:"sub"},"🐷 "+ac.name+": ",h("b",{},fmt(x.eur+x.extra))," ("+fmt(x.eur)+" + "+fmt(x.extra)+" accantonati in altri conti)"))}
+  if(t.excluded>0.005)c.append(h("div",{class:"sub"},"🚫 Escluso dalle spese (non è spesa): "+fmt(t.excluded)));
   if(t.reserved>0.005)c.append(h("div",{class:"sub"},"Di cui accantonati (non tuoi): "+fmt(t.reserved)+" → soldi tuoi: ",h("b",{},fmt(t.end-t.reserved))));
   if(Math.abs(t.savings)>0.005)c.append(h("div",{class:"sub"},"Nei risparmi e salvadanai: ",h("b",{class:cl(t.savings)},sgn(t.savings))," (non incluso nel «messo da parte»)"));
   const k=r.kinds;c.append(h("div",{class:"sub"},"Contanti e carte "+fmt(k.contanti)+" · risparmi "+fmt(k.da_parte)));return c}
@@ -191,7 +193,7 @@ function balancesCard(m,r){
   const cp=h("button",{class:"btn",onclick:()=>{let n=0;for(const a of list){const sn=snap[a.id],i=inputs[a.id];if(!sn||!i||i.value.trim()!=="")continue;i.value=String(sn.prev).replace(".",",");if(curs[a.id])curs[a.id].value=sn.prev_cur;n++}
     toast(n?n+" saldi riportati dal mese scorso: cambia quelli diversi, poi Salva":"Niente da riportare")}},"📋 Riporta saldi del mese scorso");
   c.append(h("div",{class:"acts"},b,cp));return c}
-const TITLES={entrata:["💰 Entrate","Stipendio, assegno unico, incassi…"],spesa:["🧾 Spese grosse","Solo quelle importanti che vuoi segnare"],giro:["🔁 Giroconti tra persone","Soldi passati da uno all'altro: non sono spese"]};
+const TITLES={entrata:["💰 Entrate","Stipendio, assegno unico, incassi…"],spesa:["🧾 Spese grosse","Solo quelle importanti che vuoi segnare"],giro:["🔁 Giroconti tra persone","Soldi passati da uno all'altro: non sono spese"],escluso:["🚫 Escluse dalle spese","Soldi usciti che non sono spese (es. eredità): non entrano nel calcolo delle spese"]};
 function movCard(type,m){
   const d=st.d,c=h("div",{class:"card"}),list=d.movements.filter(x=>x.month===m&&x.type===type);
   c.append(h("h3",{},TITLES[type][0],h("span",{class:"s"},fmt(list.reduce((s,x)=>s+x.amount,0)))));
@@ -200,8 +202,9 @@ function movCard(type,m){
     c.append(h("div",{class:"row",onclick:()=>movDialog(type,m,x),style:"cursor:pointer"},
     h("div",{class:"nm"},x.label,type==="giro"?[badge(x.owner),"→",badge(x.to_owner)]:badge(x.owner),pend?h("small",{class:"warn"},"⏳ in arrivo"):null),
     h("b",{class:pend?"mut":type==="entrata"?"pos":type==="spesa"?"neg":""},fmt(x.amount)),
-    pend?h("button",{class:"btn sm","aria-label":"Segna come arrivata",onclick:async e=>{e.stopPropagation();await act("/api/movements/save",{...x,received:true},"Segnata come arrivata ✓")}},"✓"):null))}
-  const a=h("div",{class:"acts"},h("button",{class:"btn sm",onclick:()=>movDialog(type,m)},"＋ "+(type==="entrata"?"Entrata":type==="spesa"?"Spesa":"Giroconto")));
+    pend?h("button",{class:"btn sm","aria-label":"Segna come arrivata",onclick:async e=>{e.stopPropagation();await act("/api/movements/save",{...x,received:true},"Segnata come arrivata ✓")}},"✓"):
+    (type==="entrata"&&m===nowM()?h("button",{class:"btn sm","aria-label":"Rimetti in arrivo",title:"Rimetti in arrivo",onclick:async e=>{e.stopPropagation();await act("/api/movements/save",{...x,received:false},"Rimessa «in arrivo» ⏳")}},"⏳"):null)))}
+  const a=h("div",{class:"acts"},h("button",{class:"btn sm",onclick:()=>movDialog(type,m)},"＋ "+(type==="entrata"?"Entrata":type==="spesa"?"Spesa":type==="escluso"?"Uscita esclusa":"Giroconto")));
   if(type==="entrata"&&list.some(x=>x.received===false))a.append(h("button",{class:"btn sm",onclick:()=>act("/api/movements/receive-all",{month:m},"Tutte segnate come arrivate ✓")},"✓ Tutte arrivate"));
   if(type==="entrata"&&d.recurring.some(r=>r.active!==false))a.append(h("button",{class:"btn sm",onclick:async()=>{try{const j=await api("/api/recurring/apply",{month:m});toast(j.added?j.added+" entrate ricorrenti aggiunte: correggi gli importi se serve":"Ricorrenti già presenti");await load()}catch(e){toast("⚠ "+e.message)}}},"↻ Aggiungi ricorrenti"));
   c.append(a);return c}
@@ -209,7 +212,7 @@ function sel(opts,val){const s=h("select",{});for(const[v,l]of opts){const o=h("
 const ownOpts=OWN.map(o=>[o,ON[o]]);
 function openDlg(content){dlg.textContent="";dlg.append(...content.flat().filter(Boolean));if(!dlg.open)dlg.showModal()}
 function movDialog(type,m,x){
-  const lab=h("input",{value:x?x.label:"",placeholder:type==="entrata"?"es. Stipendio":type==="spesa"?"es. Dentista":"es. Versamento risparmi",maxlength:80});
+  const lab=h("input",{value:x?x.label:"",placeholder:type==="entrata"?"es. Stipendio":type==="spesa"?"es. Dentista":type==="escluso"?"es. Eredità papà":"es. Versamento risparmi",maxlength:80});
   const amt=h("input",{inputmode:"decimal",value:x?String(x.amount).replace(".",","):"",placeholder:"0,00"});
   const own=sel(ownOpts,x?x.owner:"sergio"),to=sel(ownOpts,x?x.to_owner:"insieme");
   const err=h("div",{class:"err",hidden:true});
@@ -217,7 +220,7 @@ function movDialog(type,m,x){
   const save=h("button",{class:"btn pri",onclick:async()=>{
     const body={id:x&&x.id,month:m,type,owner:own.value,label:lab.value,amount:amt.value.replace(",","."),rec_id:x&&x.rec_id};if(type==="entrata")body.received=got.checked;if(type==="giro")body.to_owner=to.value;
     save.disabled=true;try{await api("/api/movements/save",body);dlg.close();toast("Salvato ✓");await load()}catch(e){err.hidden=false;err.textContent=e.message;save.disabled=false}}},"Salva");
-  openDlg([h("h3",{},(x?"Modifica ":"Nuov")+(x?"":(type==="spesa"?"a ":"o "))+(type==="entrata"?"entrata":type==="spesa"?"spesa":"giroconto")),
+  openDlg([h("h3",{},(x?"Modifica ":"Nuov")+(x?"":(type==="spesa"||type==="escluso"?"a ":"o "))+(type==="entrata"?"entrata":type==="spesa"?"spesa":type==="escluso"?"uscita esclusa":"giroconto")),
     h("label",{class:"f"},type==="giro"?"Da":"Persona"),own,type==="giro"?[h("label",{class:"f"},"A"),to]:null,
     h("label",{class:"f"},"Descrizione"),lab,h("label",{class:"f"},"Importo (€, senza segno)"),amt,type==="entrata"?h("label",{class:"f"},got," Già arrivata sul conto (togli la spunta se è solo prevista)"):null,err,
     h("div",{class:"acts"},save,h("button",{class:"btn",onclick:()=>dlg.close()},"Annulla"),x?h("button",{class:"btn dan",onclick:async()=>{dlg.close();await act("/api/movements/delete",{id:x.id},"Eliminato")}},"Elimina"):null)])}

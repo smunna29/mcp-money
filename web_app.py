@@ -194,13 +194,13 @@ async def api_snapshot(request: Request):
 @_guarded
 async def api_movement_save(request: Request):
     b = await _body(request)
-    typ = b.get("type") if b.get("type") in ("entrata", "spesa", "giro") else "spesa"
+    typ = b.get("type") if b.get("type") in ("entrata", "spesa", "giro", "escluso") else "spesa"
     amount = _amount(b.get("amount"))
     if amount < 0:
         raise ValueError("Inserisci l'importo senza segno meno.")
     row = {"id": str(b.get("id") or "") or uuid.uuid4().hex[:12], "month": _month(b.get("month")),
            "owner": _owner(b.get("owner")), "type": typ, "label": str(b.get("label") or "").strip()[:80] or
-           {"entrata": "Entrata", "spesa": "Spesa", "giro": "Giroconto"}[typ], "amount": amount,
+           {"entrata": "Entrata", "spesa": "Spesa", "giro": "Giroconto", "escluso": "Escluso dalle spese"}[typ], "amount": amount,
            "rec_id": b.get("rec_id") or None, "received": False if (typ == "entrata" and b.get("received") is False) else True, "to_owner": _owner(b.get("to_owner")) if typ == "giro" else None}
     if typ == "giro" and row["to_owner"] == row["owner"]:
         raise ValueError("Il giroconto deve andare tra due persone diverse.")
@@ -328,12 +328,14 @@ async def api_import(request: Request):
     await asyncio.to_thread(db.upsert_rows, "months", mrows)
     movs = []
     for m in b.get("movements") or []:
-        typ = m.get("type") if m.get("type") in ("entrata", "spesa") else "entrata"
+        typ = m.get("type") if m.get("type") in ("entrata", "spesa", "escluso") else "entrata"
         slug = re.sub(r"[^a-z0-9]+", "", str(m.get("label") or "").lower())[:20]
         movs.append({"id": f"imp_{_month(m.get('month'))}_{typ}_{_owner(m.get('owner'))}_{slug}", "month": _month(m.get("month")),
                      "owner": _owner(m.get("owner")), "type": typ, "label": str(m.get("label") or "")[:80],
                      "amount": _amount(m.get("amount")), "rec_id": None, "received": m.get("received") is not False, "to_owner": None})
     await asyncio.to_thread(db.upsert_rows, "movements", movs)
+    for mid in b.get("remove_movements") or []:
+        await asyncio.to_thread(db.delete_by_id, "movements", str(mid))
     removed = 0
     used = {s.get("account_id") for s in await asyncio.to_thread(db.load_table, "snapshots")}
     for name in b.get("remove_if_empty") or []:

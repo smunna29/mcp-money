@@ -1,7 +1,8 @@
 """Calcoli di mcp-money: dai saldi di fine mese ricava entrate, spese e risparmi.
 
 messo da parte = variazione dei conti in banca (entrate - spese, senza contanti e salvadanai)
-spesa del mese = saldi totali a inizio mese + entrate (+/- giroconti tra persone) - saldi totali a fine mese
+spesa del mese = entrate arrivate (+/- giroconti tra persone) - messo da parte
+(come nel foglio: Spesa Mia = Stipendio + Assegno Unico - variazione del Saldo mio)
 Le valute estere (sterline, dollari) e i buoni pasto sono convertiti in euro con i valori del mese, sia
 a inizio che a fine mese, così le variazioni del cambio non finiscono tra le spese.
 """
@@ -62,7 +63,7 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
     closed = any(m == month for (_, m) in snaps)
     has_base = any(m <= prev for (_, m) in snaps)
     rates = {c: rate(c, month, fx) for c in RATE_FIELD}
-    zero = lambda: dict(start=0.0, end=0.0, income=0.0, big=0.0, saved=0.0, giro=0.0, pending=0.0, reserved=0.0, savings=0.0)
+    zero = lambda: dict(start=0.0, end=0.0, income=0.0, big=0.0, saved=0.0, giro=0.0, pending=0.0, reserved=0.0, savings=0.0, excluded=0.0)
     per = {o: zero() for o in OWNERS}
     kinds = {k: 0.0 for k in KINDS}
     banks = 0.0
@@ -106,6 +107,8 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
             t = mv.get("to_owner") if mv.get("to_owner") in OWNERS else "insieme"
             per[o]["giro"] -= amt
             per[t]["giro"] += amt
+        elif mv.get("type") == "escluso":  # uscite che non sono spese (es. eredità): non entrano nel conto delle spese
+            per[o]["excluded"] += amt
         elif mv.get("type") == "entrata":
             if mv.get("received") is False:  # entrata attesa, non ancora sul conto: non conta nelle spese
                 per[o]["pending"] += amt
@@ -117,11 +120,11 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
     tot = zero()
     for o in OWNERS:
         p = per[o]
-        p["spent"] = p["start"] + p["income"] + p["giro"] - p["end"] if ready else None
+        p["spent"] = p["income"] + p["giro"] - p["saved"] - p["excluded"] if ready else None
         p["rest"] = (p["spent"] - p["big"]) if ready else None
         for k in tot:
             tot[k] += p[k]
-    tot["spent"] = tot["start"] + tot["income"] + tot["giro"] - tot["end"] if ready else None
+    tot["spent"] = tot["income"] + tot["giro"] - tot["saved"] - tot["excluded"] if ready else None
     tot["rest"] = (tot["spent"] - tot["big"]) if ready else None
     reason = "no_snapshot" if not closed else ("no_base" if not has_base else None)
     return {"month": month, "closed": closed, "ready": ready, "reason": reason, "rates": rates,
