@@ -1,5 +1,6 @@
 """Calcoli di mcp-money: dai saldi di fine mese ricava entrate, spese e risparmi.
 
+messo da parte = variazione dei conti in banca (entrate - spese, senza contanti e salvadanai)
 spesa del mese = saldi totali a inizio mese + entrate (+/- giroconti tra persone) - saldi totali a fine mese
 Le valute estere (sterline, dollari) e i buoni pasto sono convertiti in euro con i valori del mese, sia
 a inizio che a fine mese, così le variazioni del cambio non finiscono tra le spese.
@@ -49,7 +50,7 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
     closed = any(m == month for (_, m) in snaps)
     has_base = any(m <= prev for (_, m) in snaps)
     rates = {c: rate(c, month, fx) for c in RATE_FIELD}
-    zero = lambda: dict(start=0.0, end=0.0, income=0.0, big=0.0, saved=0.0, giro=0.0, pending=0.0, reserved=0.0)
+    zero = lambda: dict(start=0.0, end=0.0, income=0.0, big=0.0, saved=0.0, giro=0.0, pending=0.0, reserved=0.0, savings=0.0)
     per = {o: zero() for o in OWNERS}
     kinds = {k: 0.0 for k in KINDS}
     accs = []
@@ -66,8 +67,11 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
         per[o]["reserved"] += min(max(_num(a.get("reserved")), 0.0), max(now[0], 0.0)) * k_now
         kd = a.get("kind") if a.get("kind") in KINDS else "banca"
         kinds[kd] += now[0] * k_now
-        if kd == "da_parte":
-            per[o]["saved"] += now[0] * k_now - before[0] * k_prev
+        delta = now[0] * k_now - before[0] * k_prev
+        if kd == "banca":  # "messo da parte" = variazione dei conti in banca (come nel foglio: Saldo mio / Saldo Laura)
+            per[o]["saved"] += delta
+        elif kd == "da_parte":  # soldi finiti nei salvadanai/risparmi
+            per[o]["savings"] += delta
         accs.append({"id": a["id"], "now": now[0], "cur": now[1], "prev": before[0], "prev_cur": before[1],
                      "explicit": explicit, "eur": now[0] * k_now})
     for mv in movs:

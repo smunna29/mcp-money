@@ -134,6 +134,7 @@ function summaryCard(r){
   tb.append(h("tr",{class:"tot"},h("td",{},"Totale"),h("td",{class:"pos"},fmt(t.income)),h("td",{class:t.spent>=0?"neg":"pos"},fmt(t.spent)),h("td",{class:cl(t.saved)},sgn(t.saved))));
   c.append(tb);
   if(t.reserved>0.005)c.append(h("div",{class:"sub"},"Di cui accantonati (non tuoi): "+fmt(t.reserved)+" → soldi tuoi: ",h("b",{},fmt(t.end-t.reserved))));
+  if(Math.abs(t.savings)>0.005)c.append(h("div",{class:"sub"},"Nei risparmi e salvadanai: ",h("b",{class:cl(t.savings)},sgn(t.savings))," (non incluso nel «messo da parte»)"));
   const k=r.kinds;c.append(h("div",{class:"sub"},"A fine mese: banche "+fmt(k.banca)+" · contanti e carte "+fmt(k.contanti)+" · risparmi "+fmt(k.da_parte)));return c}
 const tile=(l,n,c)=>h("div",{class:"tile"},h("div",{class:"l"},l),h("div",{class:"n "+c},n));
 const prevM=m=>{let y=+m.slice(0,4),mo=+m.slice(5)-1;if(mo<1){mo=12;y--}return mkey(y,mo)};
@@ -228,6 +229,7 @@ function viewAnno(){
   flow("di cui segnate",r=>r.total.big,{year:yt.big,cls:()=>"mut"});
   flow("altre non segnate",r=>r.total.rest,{year:yt.rest,cls:()=>"mut"});
   flow("Messo da parte",r=>r.total.saved,{year:yt.saved,fmt:sgn,cls:v=>cl(v)});
+  rows.push({label:"Nei salvadanai",cells:keys.map(k=>{const r=R(k);return r&&r.ready?{v:r.total.savings}:{v:null}}),fmt:sgn,year:keys.reduce((a,k)=>a+(R(k)&&R(k).ready?R(k).total.savings:0),0),cls:v=>cl(v)});
   for(const o of OWN){const yo=d.year_by_owner[o];if(![yo.income,yo.spent,yo.saved].some(v=>Math.abs(v)>.005))continue;
     rows.push({sec:ON[o]});closedRow("Patrimonio",r=>r.per[o].end);
     if(d.accounts.some(a=>a.owner===o&&a.reserved>0))closedRow("Senza accantonati",r=>r.per[o].end-r.per[o].reserved);
