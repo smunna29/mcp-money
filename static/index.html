@@ -124,13 +124,13 @@ function summaryCard(r){
   const d0=st.d,act0=d0.accounts.filter(a=>a.active!==false),main=act0.find(a=>a.quick&&a.owner==="sergio")||act0.find(a=>a.quick)||act0.find(a=>a.owner==="sergio"&&/sella/i.test(a.name))||act0.find(a=>a.owner==="sergio"&&a.kind==="banca");
   const mx=main&&r.accounts.find(z=>z.id===main.id),ps=r.per.sergio;
   const tot=tile(prov?"Totale adesso":"Totale a fine mese",fmt(t.end),"");
-  const bank=tile("Saldi banche",fmt(r.kinds.banca),"");
+  const bank=tile("Saldi banche",fmt(r.banks),"");
   c.append(h("div",{class:"tiles"},
     mx?tile("Saldo mio",fmt(mx.eur-(main.reserved||0)),""):tot,
     mx?tile("Messo da parte (mio)",sgn(ps.saved),cl(ps.saved)):tile("Messo da parte",sgn(t.saved),cl(t.saved)),
     mx?tot:null,mx?bank:null,
     tile(prov?"Entrate arrivate":"Entrate",fmt(t.income),"pos"),tile(prov?"Spese finora":"Spese del mese",fmt(t.spent),t.spent>=0?"neg":"pos")));
-  if(mx)c.append(h("div",{class:"sub"},"Saldi banche = "+main.name+" come lo leggi in banca + i conti in banca di Laura (senza contanti, carte e salvadanai a parte)."));
+  if(mx)c.append(h("div",{class:"sub"},"Saldi banche = "+main.name+" come lo leggi in banca + i conti in banca di Laura + il salvadanaio (senza contanti e carte)."));
   if(mx&&(main.reserved||0)>0)c.append(h("div",{class:"sub"},"Saldo in banca "+fmt(mx.eur)+" − "+fmt(main.reserved)+" "+(main.reserved_label||"accantonati")));
 
   if(t.pending>0.005)c.append(h("div",{class:"sub"},"⏳ Entrate in arrivo: ",h("b",{class:"pos"},fmt(t.pending)),". Quando arrivano, il totale sarà circa ",h("b",{},fmt(t.end+t.pending)),". Se sono già sul conto, tocca ✓ nella lista entrate."));
@@ -230,7 +230,7 @@ function viewAnno(){
   const flow=(label,f,o)=>rows.push({label,cells:keys.map(k=>cell(k,f)),year:o.year,fmt:o.fmt||fmt,cls:o.cls,b:o.b});
   rows.push({sec:"Totale famiglia"});
   const closedRow=(label,f,o)=>{const cells=keys.map(k=>{const r=R(k);return r&&r.closed?{v:f(r)}:{v:null}});const l=[...cells].reverse().find(x=>x.v!=null);rows.push({label,cells,year:l?l.v:null,fmt,b:o&&o.b})};
-  closedRow("Banche",r=>r.kinds.banca);closedRow("Contanti e carte",r=>r.kinds.contanti);closedRow("Risparmi",r=>r.kinds.da_parte);
+  closedRow("Saldi banche",r=>r.banks);closedRow("Contanti e carte",r=>r.kinds.contanti);closedRow("Risparmi",r=>r.kinds.da_parte);
   closedRow("Totale (fine mese)",r=>r.total.end,{b:1});
   if(d.accounts.some(a=>a.reserved>0))closedRow("Soldi tuoi (senza accantonati)",r=>r.total.end-r.total.reserved,{b:1});
   flow("Entrate",r=>r.total.income,{year:yt.income,cls:()=>"pos"});
@@ -296,10 +296,12 @@ function accDialog(a,pre){
     cu=sel([["EUR","Euro €"],["GBP","Sterline £"],["USD","Dollari $"],["BUONI","Buoni pasto (numero di buoni)"]],v.currency||"EUR"),err=h("div",{class:"err",hidden:true});
   const act=h("input",{type:"checkbox",style:"width:auto"});act.checked=v.active!==false;
   const qk=h("input",{type:"checkbox",style:"width:auto"});qk.checked=!!v.quick;
+  const ib=h("input",{type:"checkbox",style:"width:auto"});ib.checked=v.in_banks!=null?!!v.in_banks:(v.kind||"banca")==="banca";
   const rs=h("input",{inputmode:"decimal",value:v.reserved?String(v.reserved).replace(".",","):"",placeholder:"0"}),rl=h("input",{value:v.reserved_label||"",maxlength:40,placeholder:"es. per Martina"});
-  const save=h("button",{class:"btn pri",onclick:async()=>{save.disabled=true;try{await api("/api/accounts/save",{id:a&&a.id,name:nm.value,owner:ow.value,kind:kd.value,currency:cu.value,active:act.checked,quick:qk.checked,reserved:rs.value.replace(",","."),reserved_label:rl.value});dlg.close();toast("Salvato ✓");await load()}catch(e){err.hidden=false;err.textContent=e.message;save.disabled=false}}},"Salva");
+  const save=h("button",{class:"btn pri",onclick:async()=>{save.disabled=true;try{await api("/api/accounts/save",{id:a&&a.id,name:nm.value,owner:ow.value,kind:kd.value,currency:cu.value,active:act.checked,quick:qk.checked,reserved:rs.value.replace(",","."),reserved_label:rl.value,in_banks:ib.checked});dlg.close();toast("Salvato ✓");await load()}catch(e){err.hidden=false;err.textContent=e.message;save.disabled=false}}},"Salva");
   openDlg([h("h3",{},a?"Modifica conto":"Nuovo conto"),h("label",{class:"f"},"Nome"),nm,h("label",{class:"f"},"Di chi è"),ow,h("label",{class:"f"},"Tipo"),kd,h("label",{class:"f"},"Valuta abituale"),cu,
     h("label",{class:"f"},qk," Aggiornamento rapido (lo aggiorni spesso, es. ogni giorno)"),
+    h("label",{class:"f"},ib," Conta nei «Saldi banche» (es. conti e salvadanai in banca)"),
     h("label",{class:"f"},"Di cui accantonato, non tuo (€) — resta nel totale ma non nei «soldi tuoi»"),rs,h("label",{class:"f"},"Per chi / cosa"),rl,
     a?h("label",{class:"f"},act," Attivo (compare nei saldi del mese)"):null,err,
     h("div",{class:"acts"},save,h("button",{class:"btn",onclick:()=>dlg.close()},"Annulla"),a?h("button",{class:"btn dan",onclick:async()=>{if(!confirm("Rimuovere il conto? Se ha uno storico verrà solo archiviato."))return;dlg.close();await act2("/api/accounts/delete",{id:a.id})}},"Rimuovi"):null)])}

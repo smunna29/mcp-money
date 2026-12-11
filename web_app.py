@@ -133,6 +133,7 @@ async def api_account_save(request: Request):
     row = {"id": aid, "name": name, "owner": _owner(b.get("owner")), "kind": kind, "currency": cur,
            "sort": float(sort), "active": bool(b.get("active", True)), "quick": bool(b.get("quick", old.get("quick") if old else False)),
            "reserved": _reserved(b.get("reserved", old.get("reserved") if old else 0)),
+           "in_banks": (bool(b["in_banks"]) if b.get("in_banks") is not None else (old.get("in_banks") if old else None)),
            "reserved_label": str(b.get("reserved_label", (old or {}).get("reserved_label") or "") or "").strip()[:40] or None}
     await asyncio.to_thread(db.upsert_rows, "accounts", [row])
     return JSONResponse({"ok": True, "id": aid}, headers=NO_STORE)
@@ -284,11 +285,14 @@ async def api_import(request: Request):
         ex = by_name.get(name.lower())
         if ex:
             ids[name.lower()] = ex["id"]
-            if "reserved" in a or a.get("quick"):  # aggiorna quota accantonata e conto rapido dei conti già presenti
+            if "reserved" in a or a.get("quick") or "in_banks" in a:  # aggiorna quota accantonata e conto rapido dei conti già presenti
                 if "reserved" in a:
                     ex["reserved"] = _reserved(a.get("reserved"))
                     ex["reserved_label"] = str(a.get("reserved_label") or "").strip()[:40] or None
                 ex["quick"] = bool(ex.get("quick")) or bool(a.get("quick"))
+                if a.get("in_banks") is not None:
+                    ex["in_banks"] = bool(a["in_banks"])
+                ex.setdefault("in_banks", None)
                 ex.setdefault("reserved", 0)
                 ex.setdefault("reserved_label", None)
                 upd.append(ex)
@@ -298,7 +302,8 @@ async def api_import(request: Request):
                "kind": a.get("kind") if a.get("kind") in KINDS else "banca",
                "currency": a.get("currency") if a.get("currency") in CURRENCIES else "EUR",
                "sort": float(order), "active": True, "quick": bool(a.get("quick")),
-               "reserved": _reserved(a.get("reserved")), "reserved_label": str(a.get("reserved_label") or "").strip()[:40] or None}
+               "reserved": _reserved(a.get("reserved")), "reserved_label": str(a.get("reserved_label") or "").strip()[:40] or None,
+               "in_banks": (bool(a["in_banks"]) if a.get("in_banks") is not None else None)}
         new_rows.append(row)
         ids[name.lower()] = row["id"]
     await asyncio.to_thread(db.upsert_rows, "accounts", new_rows)

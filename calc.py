@@ -53,6 +53,7 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
     zero = lambda: dict(start=0.0, end=0.0, income=0.0, big=0.0, saved=0.0, giro=0.0, pending=0.0, reserved=0.0, savings=0.0)
     per = {o: zero() for o in OWNERS}
     kinds = {k: 0.0 for k in KINDS}
+    banks = 0.0
     accs = []
     for a in accounts:
         now = _balance(snaps, a["id"], month)
@@ -67,6 +68,9 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
         per[o]["reserved"] += min(max(_num(a.get("reserved")), 0.0), max(now[0], 0.0)) * k_now
         kd = a.get("kind") if a.get("kind") in KINDS else "banca"
         kinds[kd] += now[0] * k_now
+        ib = a.get("in_banks")  # None = automatico: contano i conti in banca
+        if ib is True or (ib is None and kd == "banca"):
+            banks += now[0] * k_now
         delta = now[0] * k_now - before[0] * k_prev
         if kd == "banca":  # "messo da parte" = variazione dei conti in banca (come nel foglio: Saldo mio / Saldo Laura)
             per[o]["saved"] += delta
@@ -102,7 +106,7 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
     tot["rest"] = (tot["spent"] - tot["big"]) if ready else None
     reason = "no_snapshot" if not closed else ("no_base" if not has_base else None)
     return {"month": month, "closed": closed, "ready": ready, "reason": reason, "rates": rates,
-            "per": per, "total": tot, "kinds": kinds, "accounts": accs}
+            "per": per, "total": tot, "kinds": kinds, "banks": banks, "accounts": accs}
 
 
 def build_state(year: int, accounts, snapshots, months_rows, movements, recurring) -> dict:
