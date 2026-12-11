@@ -188,7 +188,9 @@ function balancesCard(m,r){
     const balances={},currencies={};for(const[id,i]of Object.entries(inputs)){const v=i.value.trim();balances[id]=v===""?null:v.replace(",",".");if(curs[id])currencies[id]=curs[id].value}
     const body={month:m,balances,currencies};for(const[f,i]of Object.entries(rin))body[f]=i.value.trim().replace(",",".");
     b.disabled=true;await act("/api/snapshot",body,"Saldi salvati ✓");b.disabled=false}},"Salva saldi");
-  c.append(h("div",{class:"acts"},b));return c}
+  const cp=h("button",{class:"btn",onclick:()=>{let n=0;for(const a of list){const sn=snap[a.id],i=inputs[a.id];if(!sn||!i||i.value.trim()!=="")continue;i.value=String(sn.prev).replace(".",",");if(curs[a.id])curs[a.id].value=sn.prev_cur;n++}
+    toast(n?n+" saldi riportati dal mese scorso: cambia quelli diversi, poi Salva":"Niente da riportare")}},"📋 Riporta saldi del mese scorso");
+  c.append(h("div",{class:"acts"},b,cp));return c}
 const TITLES={entrata:["💰 Entrate","Stipendio, assegno unico, incassi…"],spesa:["🧾 Spese grosse","Solo quelle importanti che vuoi segnare"],giro:["🔁 Giroconti tra persone","Soldi passati da uno all'altro: non sono spese"]};
 function movCard(type,m){
   const d=st.d,c=h("div",{class:"card"}),list=d.movements.filter(x=>x.month===m&&x.type===type);
@@ -246,7 +248,7 @@ function viewAnno(){
     flow("Entrate",r=>r.per[o].income,{year:yo.income,cls:()=>"pos"});flow("Spese",r=>r.per[o].spent,{year:yo.spent,cls:()=>"neg"});flow("Da parte",r=>r.per[o].saved,{year:yo.saved,fmt:sgn,cls:v=>cl(v)})}
   rows.push({sec:"Saldi dei conti"});
   for(const a of d.accounts){
-    const vals=keys.map(k=>{const r=R(k),x=r&&r.accounts.find(z=>z.id===a.id);return x&&x.explicit?(x.extra>0&&x.cur==="EUR"?{v:x.now+x.extra,txt:fmtC(x.now+x.extra,x.cur)}:{v:x.now,txt:fmtC(x.now,x.cur)}):{v:null}});
+    const vals=keys.map(k=>{const r=R(k),x=r&&r.accounts.find(z=>z.id===a.id);if(!x||!r.closed)return{v:null};const ex=x.extra>0&&x.cur==="EUR"?x.extra:0;return{v:x.now+ex,txt:fmtC(x.now+ex,x.cur),carried:!x.explicit}});
     const last=[...vals].reverse().find(c=>c.v!=null);
     if(!last&&a.active===false)continue;
     rows.push({label:a.name,cells:vals,year:last?last.v:null,yearTxt:last?last.txt:null,fmt:v=>fmt(v)})}
@@ -256,7 +258,7 @@ function viewAnno(){
   for(const r of rows){
     if(r.sec){body.append(h("tr",{class:"sec"},h("td",{colspan:14},r.sec)));continue}
     const tr=h("tr",{class:r.b?"b":""},h("td",{},r.label));
-    for(const c of r.cells)tr.append(h("td",{class:c.v==null?"mut":(r.cls?r.cls(c.v):"")},c.v==null?"–":(c.txt||r.fmt(c.v))));
+    for(const c of r.cells)tr.append(h("td",{class:c.v==null||c.carried?"mut":(r.cls?r.cls(c.v):""),style:c.carried?"font-style:italic":null},c.v==null?"–":(c.txt||r.fmt(c.v))));
     tr.append(h("td",{class:"yc "+(r.year!=null&&r.cls?r.cls(r.year):"")},r.year==null?"":(r.yearTxt||r.fmt(r.year))));body.append(tr)}
   tb.append(body);box.append(h("div",{class:"tw"},tb),h("p",{class:"sub"},"Scorri la tabella di lato per vedere tutti i mesi. Le colonne \"Anno\" sommano i mesi calcolati; per i saldi è l'ultimo inserito."));
   return box}
