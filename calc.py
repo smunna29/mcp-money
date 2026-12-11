@@ -49,7 +49,7 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
     closed = any(m == month for (_, m) in snaps)
     has_base = any(m <= prev for (_, m) in snaps)
     rates = {c: rate(c, month, fx) for c in RATE_FIELD}
-    zero = lambda: dict(start=0.0, end=0.0, income=0.0, big=0.0, saved=0.0, giro=0.0)
+    zero = lambda: dict(start=0.0, end=0.0, income=0.0, big=0.0, saved=0.0, giro=0.0, pending=0.0)
     per = {o: zero() for o in OWNERS}
     kinds = {k: 0.0 for k in KINDS}
     accs = []
@@ -79,7 +79,10 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
             per[o]["giro"] -= amt
             per[t]["giro"] += amt
         elif mv.get("type") == "entrata":
-            per[o]["income"] += amt
+            if mv.get("received") is False:  # entrata attesa, non ancora sul conto: non conta nelle spese
+                per[o]["pending"] += amt
+            else:
+                per[o]["income"] += amt
         else:
             per[o]["big"] += amt
     ready = closed and has_base

@@ -121,7 +121,7 @@ async def api_account_save(request: Request):
     if sort is None:
         sort = old.get("sort") if old else (max([a.get("sort") or 0 for a in accounts] + [0]) + 1)
     row = {"id": aid, "name": name, "owner": _owner(b.get("owner")), "kind": kind, "currency": cur,
-           "sort": float(sort), "active": bool(b.get("active", True))}
+           "sort": float(sort), "active": bool(b.get("active", True)), "quick": bool(b.get("quick", old.get("quick") if old else False))}
     await asyncio.to_thread(db.upsert_rows, "accounts", [row])
     return JSONResponse({"ok": True, "id": aid}, headers=NO_STORE)
 
@@ -188,7 +188,7 @@ async def api_movement_save(request: Request):
     row = {"id": str(b.get("id") or "") or uuid.uuid4().hex[:12], "month": _month(b.get("month")),
            "owner": _owner(b.get("owner")), "type": typ, "label": str(b.get("label") or "").strip()[:80] or
            {"entrata": "Entrata", "spesa": "Spesa", "giro": "Giroconto"}[typ], "amount": amount,
-           "rec_id": b.get("rec_id") or None, "to_owner": _owner(b.get("to_owner")) if typ == "giro" else None}
+           "rec_id": b.get("rec_id") or None, "received": False if (typ == "entrata" and b.get("received") is False) else True, "to_owner": _owner(b.get("to_owner")) if typ == "giro" else None}
     if typ == "giro" and row["to_owner"] == row["owner"]:
         raise ValueError("Il giroconto deve andare tra due persone diverse.")
     await asyncio.to_thread(db.upsert_rows, "movements", [row])
@@ -229,11 +229,31 @@ async def api_apply_recurring(request: Request):
     rec, movs = await asyncio.gather(asyncio.to_thread(db.load_table, "recurring"),
                                      asyncio.to_thread(db.load_table, "movements"))
     have = {m.get("rec_id") for m in movs if m.get("month") == month and m.get("rec_id")}
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    this_month = datetime.now(ZoneInfo("Europe/Rome")).strftime("%Y-%m")
+    past = month < this_month  # mesi passati: già incassate; mese in corso/futuro: "in arrivo"
     rows = [{"id": uuid.uuid4().hex[:12], "month": month, "owner": r["owner"], "type": "entrata",
-             "label": r["label"], "amount": r["amount"], "rec_id": r["id"], "to_owner": None}
+             "label": r["label"], "amount": r["amount"], "rec_id": r["id"], "received": past, "to_owner": None}
             for r in rec if r.get("active", True) and r["id"] not in have]
     await asyncio.to_thread(db.upsert_rows, "movements", rows)
     return JSONResponse({"ok": True, "added": len(rows)}, headers=NO_STORE)
+
+
+@_guarded
+async def api_receive_all(request: Request):
+    """Segna come arrivate tutte le entrate attese del mese."""
+    b = await _body(request)
+    month = _month(b.get("month"))
+    movs = await asyncio.to_thread(db.load_table, "movements")
+    rows = []
+    for m in movs:
+        if m.get("month") == month and m.get("type") == "entrata" and m.get("received") is False:
+            m["received"] = True
+            m.setdefault("to_owner", None)
+            rows.append(m)
+    await asyncio.to_thread(db.upsert_rows, "movements", rows)
+    return JSONResponse({"ok": True, "updated": len(rows)}, headers=NO_STORE)
 
 
 @_guarded
@@ -267,6 +287,7 @@ routes = [
     Route("/api/recurring/save", api_recurring_save, methods=["POST"]),
     Route("/api/recurring/delete", api_recurring_delete, methods=["POST"]),
     Route("/api/recurring/apply", api_apply_recurring, methods=["POST"]),
+    Route("/api/movements/receive-all", api_receive_all, methods=["POST"]),
     Route("/api/export", api_export, methods=["GET"]),
     Mount("/static", app=StaticFiles(directory=str(STATIC_DIR)), name="static"),
 ]
