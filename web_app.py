@@ -70,6 +70,16 @@ def _amount(v) -> float:
     return round(x, 2)
 
 
+def _reserved(v) -> float:
+    try:
+        x = float(str(v or 0).replace(",", "."))
+    except ValueError:
+        raise ValueError("Importo accantonato non valido.") from None
+    if x < 0 or x > 1e12:
+        raise ValueError("Importo accantonato non valido.")
+    return round(x, 2)
+
+
 def _owner(v) -> str:
     v = str(v or "").lower()
     if v not in calc.OWNERS:
@@ -121,7 +131,9 @@ async def api_account_save(request: Request):
     if sort is None:
         sort = old.get("sort") if old else (max([a.get("sort") or 0 for a in accounts] + [0]) + 1)
     row = {"id": aid, "name": name, "owner": _owner(b.get("owner")), "kind": kind, "currency": cur,
-           "sort": float(sort), "active": bool(b.get("active", True)), "quick": bool(b.get("quick", old.get("quick") if old else False))}
+           "sort": float(sort), "active": bool(b.get("active", True)), "quick": bool(b.get("quick", old.get("quick") if old else False)),
+           "reserved": _reserved(b.get("reserved", old.get("reserved") if old else 0)),
+           "reserved_label": str(b.get("reserved_label", (old or {}).get("reserved_label") or "") or "").strip()[:40] or None}
     await asyncio.to_thread(db.upsert_rows, "accounts", [row])
     return JSONResponse({"ok": True, "id": aid}, headers=NO_STORE)
 
@@ -257,6 +269,75 @@ async def api_receive_all(request: Request):
 
 
 @_guarded
+async def api_import(request: Request):
+    """Importa un file di dati (conti per nome, saldi, cambi, entrate). Si può ripetere: sovrascrive, non duplica."""
+    import re
+    b = await _body(request)
+    accounts = await asyncio.to_thread(db.load_table, "accounts")
+    by_name = {str(a.get("name", "")).strip().lower(): a for a in accounts}
+    order = max([a.get("sort") or 0 for a in accounts] + [0])
+    new_rows, ids, upd = [], {}, []
+    for a in b.get("accounts") or []:
+        name = str(a.get("name") or "").strip()
+        if not name:
+            continue
+        ex = by_name.get(name.lower())
+        if ex:
+            ids[name.lower()] = ex["id"]
+            if "reserved" in a:  # aggiorna solo la quota accantonata dei conti già presenti
+                ex["reserved"] = _reserved(a.get("reserved"))
+                ex["reserved_label"] = str(a.get("reserved_label") or "").strip()[:40] or None
+                ex.setdefault("quick", False)
+                upd.append(ex)
+            continue
+        order += 1
+        row = {"id": uuid.uuid4().hex[:12], "name": name[:60], "owner": _owner(a.get("owner")),
+               "kind": a.get("kind") if a.get("kind") in KINDS else "banca",
+               "currency": a.get("currency") if a.get("currency") in CURRENCIES else "EUR",
+               "sort": float(order), "active": True, "quick": bool(a.get("quick")),
+               "reserved": _reserved(a.get("reserved")), "reserved_label": str(a.get("reserved_label") or "").strip()[:40] or None}
+        new_rows.append(row)
+        ids[name.lower()] = row["id"]
+    await asyncio.to_thread(db.upsert_rows, "accounts", new_rows)
+    await asyncio.to_thread(db.upsert_rows, "accounts", upd)
+    snaps, skipped = [], 0
+    for s in b.get("snapshots") or []:
+        aid = ids.get(str(s.get("account") or "").strip().lower())
+        if not aid:
+            skipped += 1
+            continue
+        month = _month(s.get("month"))
+        cur = s.get("currency") if s.get("currency") in CURRENCIES else "EUR"
+        snaps.append({"id": f"{month}_{aid}", "month": month, "account_id": aid, "balance": _amount(s.get("balance")), "currency": cur})
+    await asyncio.to_thread(db.upsert_rows, "snapshots", snaps)
+    old_months = {m["id"]: m for m in await asyncio.to_thread(db.load_table, "months")}
+    mrows = []
+    for m in b.get("months") or []:
+        mid = _month(m.get("id"))
+        o = old_months.get(mid, {})
+        mrows.append({"id": mid, "fx_gbp": m.get("fx_gbp", o.get("fx_gbp")), "fx_usd": m.get("fx_usd", o.get("fx_usd")),
+                      "fx_buoni": m.get("fx_buoni", o.get("fx_buoni"))})
+    await asyncio.to_thread(db.upsert_rows, "months", mrows)
+    movs = []
+    for m in b.get("movements") or []:
+        typ = m.get("type") if m.get("type") in ("entrata", "spesa") else "entrata"
+        slug = re.sub(r"[^a-z0-9]+", "", str(m.get("label") or "").lower())[:20]
+        movs.append({"id": f"imp_{_month(m.get('month'))}_{typ}_{_owner(m.get('owner'))}_{slug}", "month": _month(m.get("month")),
+                     "owner": _owner(m.get("owner")), "type": typ, "label": str(m.get("label") or "")[:80],
+                     "amount": _amount(m.get("amount")), "rec_id": None, "received": m.get("received") is not False, "to_owner": None})
+    await asyncio.to_thread(db.upsert_rows, "movements", movs)
+    removed = 0
+    used = {s.get("account_id") for s in await asyncio.to_thread(db.load_table, "snapshots")}
+    for name in b.get("remove_if_empty") or []:
+        a = by_name.get(str(name).strip().lower())
+        if a and a["id"] not in used:
+            await asyncio.to_thread(db.delete_by_id, "accounts", a["id"])
+            removed += 1
+    return JSONResponse({"ok": True, "accounts_created": len(new_rows), "snapshots": len(snaps), "movements": len(movs),
+                         "months": len(mrows), "removed": removed, "skipped": skipped}, headers=NO_STORE)
+
+
+@_guarded
 async def api_export(request: Request):
     data = await asyncio.to_thread(lambda: dict(zip(("accounts", "snapshots", "months", "movements", "recurring"), _load_all())))
     return JSONResponse(data, headers={**NO_STORE, "Content-Disposition": "attachment; filename=conti-ai-backup.json"})
@@ -288,6 +369,7 @@ routes = [
     Route("/api/recurring/delete", api_recurring_delete, methods=["POST"]),
     Route("/api/recurring/apply", api_apply_recurring, methods=["POST"]),
     Route("/api/movements/receive-all", api_receive_all, methods=["POST"]),
+    Route("/api/import", api_import, methods=["POST"]),
     Route("/api/export", api_export, methods=["GET"]),
     Mount("/static", app=StaticFiles(directory=str(STATIC_DIR)), name="static"),
 ]

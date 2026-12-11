@@ -49,7 +49,7 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
     closed = any(m == month for (_, m) in snaps)
     has_base = any(m <= prev for (_, m) in snaps)
     rates = {c: rate(c, month, fx) for c in RATE_FIELD}
-    zero = lambda: dict(start=0.0, end=0.0, income=0.0, big=0.0, saved=0.0, giro=0.0, pending=0.0)
+    zero = lambda: dict(start=0.0, end=0.0, income=0.0, big=0.0, saved=0.0, giro=0.0, pending=0.0, reserved=0.0)
     per = {o: zero() for o in OWNERS}
     kinds = {k: 0.0 for k in KINDS}
     accs = []
@@ -63,6 +63,7 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
         o = a.get("owner") if a.get("owner") in OWNERS else "insieme"
         per[o]["start"] += before[0] * k_prev
         per[o]["end"] += now[0] * k_now
+        per[o]["reserved"] += min(max(_num(a.get("reserved")), 0.0), max(now[0], 0.0)) * k_now
         kd = a.get("kind") if a.get("kind") in KINDS else "banca"
         kinds[kd] += now[0] * k_now
         if kd == "da_parte":

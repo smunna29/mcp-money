@@ -1,9 +1,11 @@
 -- mcp-money: da eseguire nel SQL Editor di Supabase (si può rieseguire senza danni)
 create table if not exists accounts (
   id text primary key, name text, owner text, kind text, currency text,
-  sort double precision, active boolean default true, quick boolean default false
+  sort double precision, active boolean default true, quick boolean default false, reserved double precision default 0, reserved_label text
 );
 alter table accounts add column if not exists quick boolean default false;
+alter table accounts add column if not exists reserved double precision default 0;
+alter table accounts add column if not exists reserved_label text;
 create table if not exists snapshots (
   id text primary key, month text, account_id text, balance double precision, currency text
 );
