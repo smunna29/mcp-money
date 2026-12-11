@@ -123,12 +123,16 @@ function summaryCard(r){
   if(prov)c.firstChild.append(h("span",{class:"s"},live?"in corso · aggiornato all'ultimo saldo":"provvisorio"));
   const d0=st.d,main=d0.accounts.find(a=>a.quick&&a.owner==="sergio"&&a.active!==false)||d0.accounts.find(a=>a.quick&&a.active!==false);
   const mx=main&&r.accounts.find(z=>z.id===main.id),ps=r.per.sergio;
-  const first=mx?tile(main.name+" (mio)",fmt(mx.eur-(main.reserved||0)),""):tile(prov?"Totale adesso":"Totale a fine mese",fmt(t.end),"");
-  const second=mx?tile("Messo da parte (mio)",sgn(ps.saved),cl(ps.saved)):tile("Messo da parte",sgn(t.saved),cl(t.saved));
-  c.append(h("div",{class:"tiles"},first,second,
+  const tot=tile(prov?"Totale adesso":"Totale a fine mese",fmt(t.end),"");
+  const bank=tile("Saldi banche",fmt(r.kinds.banca),"");
+  c.append(h("div",{class:"tiles"},
+    mx?tile("Saldo mio",fmt(mx.eur-(main.reserved||0)),""):tot,
+    mx?tile("Messo da parte (mio)",sgn(ps.saved),cl(ps.saved)):tile("Messo da parte",sgn(t.saved),cl(t.saved)),
+    mx?tot:null,mx?bank:null,
     tile(prov?"Entrate arrivate":"Entrate",fmt(t.income),"pos"),tile(prov?"Spese finora":"Spese del mese",fmt(t.spent),t.spent>=0?"neg":"pos")));
+  if(mx)c.append(h("div",{class:"sub"},"Saldi banche = "+main.name+" come lo leggi in banca + i conti in banca di Laura (senza contanti, carte e salvadanai a parte)."));
   if(mx&&(main.reserved||0)>0)c.append(h("div",{class:"sub"},"Saldo in banca "+fmt(mx.eur)+" − "+fmt(main.reserved)+" "+(main.reserved_label||"accantonati")));
-  if(mx)c.append(h("div",{class:"sub"},"Famiglia: totale ",h("b",{},fmt(t.end))," · messo da parte ",h("b",{class:cl(t.saved)},sgn(t.saved))));
+
   if(t.pending>0.005)c.append(h("div",{class:"sub"},"⏳ Entrate in arrivo: ",h("b",{class:"pos"},fmt(t.pending)),". Quando arrivano, il totale sarà circa ",h("b",{},fmt(t.end+t.pending)),". Se sono già sul conto, tocca ✓ nella lista entrate."));
   if(live&&t.spent>0){const n=new Date(),day=n.getDate(),dim=new Date(n.getFullYear(),n.getMonth()+1,0).getDate();c.append(h("div",{class:"sub"},"≈ "+fmt(t.spent/day)+" al giorno · di questo passo circa "+fmt(t.spent/day*dim)+" a fine mese"))}
   c.append(h("div",{class:"sub"},"Spese segnate da te: "+fmt(t.big)+" · altre spese non segnate: ",h("b",{class:t.rest<0?"warn":""},fmt(t.rest))));
@@ -140,7 +144,7 @@ function summaryCard(r){
   c.append(tb);
   if(t.reserved>0.005)c.append(h("div",{class:"sub"},"Di cui accantonati (non tuoi): "+fmt(t.reserved)+" → soldi tuoi: ",h("b",{},fmt(t.end-t.reserved))));
   if(Math.abs(t.savings)>0.005)c.append(h("div",{class:"sub"},"Nei risparmi e salvadanai: ",h("b",{class:cl(t.savings)},sgn(t.savings))," (non incluso nel «messo da parte»)"));
-  const k=r.kinds;c.append(h("div",{class:"sub"},"A fine mese: banche "+fmt(k.banca)+" · contanti e carte "+fmt(k.contanti)+" · risparmi "+fmt(k.da_parte)));return c}
+  const k=r.kinds;c.append(h("div",{class:"sub"},"Contanti e carte "+fmt(k.contanti)+" · risparmi "+fmt(k.da_parte)));return c}
 const tile=(l,n,c)=>h("div",{class:"tile"},h("div",{class:"l"},l),h("div",{class:"n "+c},n));
 const prevM=m=>{let y=+m.slice(0,4),mo=+m.slice(5)-1;if(mo<1){mo=12;y--}return mkey(y,mo)};
 function quickCard(m,r){
