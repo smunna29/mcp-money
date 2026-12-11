@@ -43,6 +43,7 @@ table.pp tr.tot td{font-weight:800}
 .badge{display:inline-block;font-size:.68rem;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);margin-left:4px;vertical-align:middle;font-weight:600}
 .badge.laura{background:rgba(236,72,153,.15);color:#ec4899}.badge.insieme{background:rgba(251,191,36,.16);color:var(--warn)}
 input,select{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;width:100%}
+.st{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;margin-top:2px}.st.wait{background:rgba(251,191,36,.18);color:var(--warn)}.st.ok{background:var(--accent-soft);color:var(--pos)}
 .row input.amt{width:110px;text-align:right}.row select.cs{width:60px;padding:8px 2px}
 label.f{display:block;font-size:.8rem;color:var(--muted);margin:10px 0 3px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
@@ -123,18 +124,21 @@ function summaryCard(r){
   if(prov)c.firstChild.append(h("span",{class:"s"},live?"in corso · aggiornato all'ultimo saldo":"provvisorio"));
   const d0=st.d,act0=d0.accounts.filter(a=>a.active!==false),main=act0.find(a=>a.quick&&a.owner==="sergio")||act0.find(a=>a.quick)||act0.find(a=>a.owner==="sergio"&&/sella/i.test(a.name))||act0.find(a=>a.owner==="sergio"&&a.kind==="banca");
   const mx=main&&r.accounts.find(z=>z.id===main.id),ps=r.per.sergio;
+  const fcS=ps.saved+ps.pending-ps.pending_out,fcT=t.saved+t.pending-t.pending_out,hasS=ps.pending>0.005||ps.pending_out>0.005,hasT=t.pending>0.005||t.pending_out>0.005;
   const tot=tile(prov?"Totale adesso":"Totale a fine mese",fmt(t.end),"");
   const bank=tile("Saldi banche",fmt(r.banks),"");
   c.append(h("div",{class:"tiles"},
     mx?tile("Saldo mio",fmt(mx.eur-(main.reserved||0)),""):tot,
-    mx?(ps.pending>0.005?tile("Messo da parte (previsto)",sgn(ps.saved+ps.pending),cl(ps.saved+ps.pending)):tile("Messo da parte (mio)",sgn(ps.saved),cl(ps.saved))):(t.pending>0.005?tile("Messo da parte (previsto)",sgn(t.saved+t.pending),cl(t.saved+t.pending)):tile("Messo da parte",sgn(t.saved),cl(t.saved))),
+    mx?(hasS?tile("Messo da parte (previsto)",sgn(fcS),cl(fcS)):tile("Messo da parte (mio)",sgn(ps.saved),cl(ps.saved))):(hasT?tile("Messo da parte (previsto)",sgn(fcT),cl(fcT)):tile("Messo da parte",sgn(t.saved),cl(t.saved))),
     mx?tot:null,mx?bank:null,
     tile(prov?"Entrate arrivate":"Entrate",fmt(t.income),"pos"),tile(prov?"Spese finora":"Spese del mese",fmt(t.spent),t.spent>=0?"neg":"pos")));
-  if(mx&&ps.pending>0.005)c.append(h("div",{class:"sub"},"Messo da parte ora: ",h("b",{class:cl(ps.saved)},sgn(ps.saved))," + entrate in arrivo "+fmt(ps.pending)+" = previsto a fine mese."));
+  if(mx&&hasS)c.append(h("div",{class:"sub"},"Messo da parte ora: ",h("b",{class:cl(ps.saved)},sgn(ps.saved)),(ps.pending>0.005?" + entrate in arrivo "+fmt(ps.pending):""),(ps.pending_out>0.005?" − spese da pagare "+fmt(ps.pending_out):"")," = previsto a fine mese."));
   if(mx)c.append(h("div",{class:"sub"},"Saldi banche = "+main.name+" come lo leggi in banca + i conti in banca di Laura + il salvadanaio (senza contanti e carte)."));
   if(mx&&(main.reserved||0)>0)c.append(h("div",{class:"sub"},"Saldo in banca "+fmt(mx.eur)+" − "+fmt(main.reserved)+" "+(main.reserved_label||"accantonati")));
 
-  if(t.pending>0.005)c.append(h("div",{class:"sub"},"⏳ Entrate in arrivo: ",h("b",{class:"pos"},fmt(t.pending)),". Quando arrivano, il totale sarà circa ",h("b",{},fmt(t.end+t.pending)),". Tocca ✓ solo quando l'importo è già nel saldo di Sella: se lo segni prima, le spese risultano gonfiate."));
+  if(t.pending>0.005)c.append(h("div",{class:"sub"},"⏳ Entrate in arrivo: ",h("b",{class:"pos"},fmt(t.pending)),". Quando aggiorni il saldo ti chiedo se sono arrivate. Se le segni prima che siano nel saldo di Sella, le spese risultano gonfiate."));
+  if(t.pending_out>0.005)c.append(h("div",{class:"sub"},"🧾 Spese da pagare: ",h("b",{class:"neg"},fmt(t.pending_out)),"."));
+  if(hasT)c.append(h("div",{class:"sub"},"Totale previsto a fine mese: circa ",h("b",{},fmt(t.end+t.pending-t.pending_out))));
   if(live&&t.spent>0){const n=new Date(),day=n.getDate(),dim=new Date(n.getFullYear(),n.getMonth()+1,0).getDate();c.append(h("div",{class:"sub"},"≈ "+fmt(t.spent/day)+" al giorno · di questo passo circa "+fmt(t.spent/day*dim)+" a fine mese"))}
   c.append(h("div",{class:"sub"},"Spese segnate da te: "+fmt(t.big)+" · altre spese non segnate: ",h("b",{class:t.rest<0?"warn":""},fmt(t.rest))));
   if(t.rest<-0.005)c.append(h("div",{class:"sub warn"},"⚠ Le spese segnate superano quelle calcolate: controlla saldi, entrate o giroconti."));
@@ -160,8 +164,29 @@ function quickCard(m,r){
     c.append(h("div",{class:"row"},h("div",{class:"nm"},a.name,badge(a.owner),h("small",{},s?"ultimo: "+fmtC(s.now,s.cur):"nessun saldo questo mese")),a.currency!=="BUONI"?h("span",{class:"mut"},SYM[cur]||"€"):h("span",{class:"mut"},"n°"),ins[a.id]))}
   const b=h("button",{class:"btn pri",onclick:async()=>{const balances={},currencies={};for(const[id,i]of Object.entries(ins)){const v=i.value.trim();if(v==="")continue;balances[id]=v.replace(",",".");const a=d.accounts.find(x=>x.id===id);const sn=snap[id];currencies[id]=sn?sn.cur:a.currency}
     if(!Object.keys(balances).length){toast("Scrivi almeno un saldo");return}
-    b.disabled=true;await act("/api/snapshot",{month:m,balances,currencies},"Saldo aggiornato ✓");b.disabled=false}},"Aggiorna");
+    const cands=arrivalCands(m,r,balances,currencies);
+    b.disabled=true;const okS=await act("/api/snapshot",{month:m,balances,currencies},"Saldo aggiornato ✓");b.disabled=false;if(okS)askArrived(cands)}},"Aggiorna");
   c.append(h("div",{class:"acts"},b),h("div",{class:"sub"},"Gli altri conti restano come l'ultima volta."));return c}
+function arrivalCands(m,r,balances,currencies){
+  const d=st.d,out=[];if(!r)return out;
+  const pend=d.movements.filter(x=>x.month===m&&x.type==="entrata"&&x.received===false);if(!pend.length)return out;
+  for(const a of d.accounts){if(a.kind!=="banca"||balances[a.id]==null)continue;
+    const s=r.accounts.find(z=>z.id===a.id);if(!s)continue;
+    const cur=(currencies&&currencies[a.id])||s.cur,k=x=>r.rates[x]||1;
+    const inc=parseFloat(balances[a.id])*k(cur)-s.now*k(s.cur);if(!(inc>0.005))continue;
+    let left=inc;const c=pend.filter(x=>x.owner===a.owner).sort((p,q)=>q.amount-p.amount).map(x=>{const pre=x.amount<=left+0.005;if(pre)left-=x.amount;return{x,pre}}).filter(z=>z.x.amount<=inc+0.005);
+    if(c.length)out.push({acc:a,inc,c})}
+  return out}
+function askArrived(list){
+  if(!list.length)return;
+  const boxes=[],parts=[h("h3",{},"💰 È arrivato qualcosa?")];
+  for(const g of list){parts.push(h("p",{class:"sub"},g.acc.name+" è salito di ",h("b",{class:"pos"},fmt(g.inc)),". Tra le entrate in arrivo, quali sono già nel saldo?"));
+    for(const z of g.c){const cb=h("input",{type:"checkbox",style:"width:auto"});cb.checked=z.pre;boxes.push([cb,z.x]);parts.push(h("label",{class:"f"},cb," "+z.x.label+" · "+fmt(z.x.amount)))}}
+  const ok=h("button",{class:"btn pri",onclick:async()=>{const sel=boxes.filter(([cb])=>cb.checked).map(([,x])=>x);dlg.close();
+    for(const x of sel)await api("/api/movements/save",{...x,received:true}).catch(e=>toast("⚠ "+e.message));
+    if(sel.length){toast(sel.length+" segnate come arrivate ✓");await load()}}},"Conferma");
+  parts.push(h("div",{class:"acts"},ok,h("button",{class:"btn",onclick:()=>dlg.close()},"Non ancora")));
+  openDlg(parts)}
 const SYM={EUR:"€",GBP:"£",USD:"$"};
 const KL={banca:"conto in banca",contanti:"contanti, carte e buoni",da_parte:"risparmio (messo da parte)"};
 const fmtC=(n,c)=>c==="BUONI"?(n==null?"–":String(Math.round(n*100)/100).replace(".",",")+" buoni"):fmt(n,c);
@@ -189,21 +214,23 @@ function balancesCard(m,r){
   const b=h("button",{class:"btn pri",onclick:async()=>{
     const balances={},currencies={};for(const[id,i]of Object.entries(inputs)){const v=i.value.trim();balances[id]=v===""?null:v.replace(",",".");if(curs[id])currencies[id]=curs[id].value}
     const body={month:m,balances,currencies};for(const[f,i]of Object.entries(rin))body[f]=i.value.trim().replace(",",".");
-    b.disabled=true;await act("/api/snapshot",body,"Saldi salvati ✓");b.disabled=false}},"Salva saldi");
+    const bal2={};for(const[id,v]of Object.entries(balances))if(v!=null)bal2[id]=v;
+    const cands=arrivalCands(m,r,bal2,currencies);
+    b.disabled=true;const okS=await act("/api/snapshot",body,"Saldi salvati ✓");b.disabled=false;if(okS)askArrived(cands)}},"Salva saldi");
   const cp=h("button",{class:"btn",onclick:()=>{let n=0;for(const a of list){const sn=snap[a.id],i=inputs[a.id];if(!sn||!i||i.value.trim()!=="")continue;i.value=String(sn.prev).replace(".",",");if(curs[a.id])curs[a.id].value=sn.prev_cur;n++}
     toast(n?n+" saldi riportati dal mese scorso: cambia quelli diversi, poi Salva":"Niente da riportare")}},"📋 Riporta saldi del mese scorso");
   c.append(h("div",{class:"acts"},b,cp));return c}
-const TITLES={entrata:["💰 Entrate","Stipendio, assegno unico, incassi…"],spesa:["🧾 Spese grosse","Solo quelle importanti che vuoi segnare"],giro:["🔁 Giroconti tra persone","Soldi passati da uno all'altro: non sono spese"],escluso:["🚫 Escluse dalle spese","Soldi usciti che non sono spese (es. eredità): non entrano nel calcolo delle spese"]};
+const TITLES={entrata:["💰 Entrate","Stipendio, assegno unico, incassi…"],spesa:["🧾 Spese grosse","Solo quelle importanti. Se è prevista ma non ancora pagata, togli la spunta «Già pagata»: abbassa il previsto"],giro:["🔁 Giroconti tra persone","Soldi passati da uno all'altro: non sono spese"],escluso:["🚫 Escluse dalle spese","Soldi usciti che non sono spese (es. eredità): non entrano nel calcolo delle spese"]};
 function movCard(type,m){
   const d=st.d,c=h("div",{class:"card"}),list=d.movements.filter(x=>x.month===m&&x.type===type);
   c.append(h("h3",{},TITLES[type][0],h("span",{class:"s"},fmt(list.reduce((s,x)=>s+x.amount,0)))));
   if(!list.length)c.append(h("div",{class:"empty"},TITLES[type][1]));
-  for(const x of list){const pend=type==="entrata"&&x.received===false;
+  for(const x of list){const two=type==="entrata"||type==="spesa",pend=two&&x.received===false,got=type==="entrata"&&x.received!==false&&m===nowM();
+    const stLab=pend?(type==="entrata"?"In arrivo":"Da pagare"):got?"Arrivata":null;
     c.append(h("div",{class:"row",onclick:()=>movDialog(type,m,x),style:"cursor:pointer"},
-    h("div",{class:"nm"},x.label,type==="giro"?[badge(x.owner),"→",badge(x.to_owner)]:badge(x.owner),pend?h("small",{class:"warn"},"⏳ in arrivo"):null),
+    h("div",{class:"nm"},x.label,type==="giro"?[badge(x.owner),"→",badge(x.to_owner)]:badge(x.owner),stLab?h("small",{},h("span",{class:"st "+(pend?"wait":"ok")},(pend?"⏳ ":"✓ ")+stLab)):null),
     h("b",{class:pend?"mut":type==="entrata"?"pos":type==="spesa"?"neg":""},fmt(x.amount)),
-    pend?h("button",{class:"btn sm","aria-label":"Segna come arrivata",onclick:async e=>{e.stopPropagation();await act("/api/movements/save",{...x,received:true},"Segnata come arrivata ✓")}},"✓"):
-    (type==="entrata"&&m===nowM()?h("button",{class:"btn sm","aria-label":"Rimetti in arrivo",title:"Rimetti in arrivo",onclick:async e=>{e.stopPropagation();await act("/api/movements/save",{...x,received:false},"Rimessa «in arrivo» ⏳")}},"⏳"):null)))}
+    pend?h("button",{class:"btn sm pri","aria-label":type==="entrata"?"Segna come arrivata":"Segna come pagata",onclick:async e=>{e.stopPropagation();await act("/api/movements/save",{...x,received:true},type==="entrata"?"Segnata come arrivata ✓":"Segnata come pagata ✓")}},type==="entrata"?"✓ Arrivata":"✓ Pagata"):null))}
   const a=h("div",{class:"acts"},h("button",{class:"btn sm",onclick:()=>movDialog(type,m)},"＋ "+(type==="entrata"?"Entrata":type==="spesa"?"Spesa":type==="escluso"?"Uscita esclusa":"Giroconto")));
   if(type==="entrata"&&list.some(x=>x.received===false))a.append(h("button",{class:"btn sm",onclick:()=>act("/api/movements/receive-all",{month:m},"Tutte segnate come arrivate ✓")},"✓ Tutte arrivate"));
   if(type==="entrata"&&d.recurring.some(r=>r.active!==false))a.append(h("button",{class:"btn sm",onclick:async()=>{try{const j=await api("/api/recurring/apply",{month:m});toast(j.added?j.added+" entrate ricorrenti aggiunte: correggi gli importi se serve":"Ricorrenti già presenti");await load()}catch(e){toast("⚠ "+e.message)}}},"↻ Aggiungi ricorrenti"));
@@ -218,12 +245,13 @@ function movDialog(type,m,x){
   const err=h("div",{class:"err",hidden:true});
   const got=h("input",{type:"checkbox",style:"width:auto"});got.checked=!x||x.received!==false;
   const save=h("button",{class:"btn pri",onclick:async()=>{
-    const body={id:x&&x.id,month:m,type,owner:own.value,label:lab.value,amount:amt.value.replace(",","."),rec_id:x&&x.rec_id};if(type==="entrata")body.received=got.checked;if(type==="giro")body.to_owner=to.value;
+    const body={id:x&&x.id,month:m,type,owner:own.value,label:lab.value,amount:amt.value.replace(",","."),rec_id:x&&x.rec_id};if(type==="entrata"||type==="spesa")body.received=got.checked;if(type==="giro")body.to_owner=to.value;
     save.disabled=true;try{await api("/api/movements/save",body);dlg.close();toast("Salvato ✓");await load()}catch(e){err.hidden=false;err.textContent=e.message;save.disabled=false}}},"Salva");
   openDlg([h("h3",{},(x?"Modifica ":"Nuov")+(x?"":(type==="spesa"||type==="escluso"?"a ":"o "))+(type==="entrata"?"entrata":type==="spesa"?"spesa":type==="escluso"?"uscita esclusa":"giroconto")),
     h("label",{class:"f"},type==="giro"?"Da":"Persona"),own,type==="giro"?[h("label",{class:"f"},"A"),to]:null,
-    h("label",{class:"f"},"Descrizione"),lab,h("label",{class:"f"},"Importo (€, senza segno)"),amt,type==="entrata"?h("label",{class:"f"},got," Già arrivata sul conto (togli la spunta se è solo prevista)"):null,err,
-    h("div",{class:"acts"},save,h("button",{class:"btn",onclick:()=>dlg.close()},"Annulla"),x?h("button",{class:"btn dan",onclick:async()=>{dlg.close();await act("/api/movements/delete",{id:x.id},"Eliminato")}},"Elimina"):null)])}
+    h("label",{class:"f"},"Descrizione"),lab,h("label",{class:"f"},"Importo (€, senza segno)"),amt,type==="entrata"?h("label",{class:"f"},got," Già arrivata sul conto (togli la spunta se è solo prevista)"):type==="spesa"?h("label",{class:"f"},got," Già pagata (togli la spunta se è una spesa prevista, ancora da pagare)"):null,err,
+    h("div",{class:"acts"},save,h("button",{class:"btn",onclick:()=>dlg.close()},"Annulla"),x&&(type==="entrata"||type==="spesa")&&x.received!==false?h("button",{class:"btn",onclick:async()=>{dlg.close();await act("/api/movements/save",{...x,received:false},type==="entrata"?"Rimessa «in arrivo» ⏳":"Rimessa «da pagare» ⏳")}},type==="entrata"?"Rimetti in arrivo":"Rimetti da pagare"):null,
+      x?h("button",{class:"btn dan",onclick:async()=>{dlg.close();await act("/api/movements/delete",{id:x.id},"Eliminato")}},"Elimina"):null)])}
 
 /* ---------- ANNO ---------- */
 function viewAnno(){

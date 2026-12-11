@@ -201,7 +201,7 @@ async def api_movement_save(request: Request):
     row = {"id": str(b.get("id") or "") or uuid.uuid4().hex[:12], "month": _month(b.get("month")),
            "owner": _owner(b.get("owner")), "type": typ, "label": str(b.get("label") or "").strip()[:80] or
            {"entrata": "Entrata", "spesa": "Spesa", "giro": "Giroconto", "escluso": "Escluso dalle spese"}[typ], "amount": amount,
-           "rec_id": b.get("rec_id") or None, "received": False if (typ == "entrata" and b.get("received") is False) else True, "to_owner": _owner(b.get("to_owner")) if typ == "giro" else None}
+           "rec_id": b.get("rec_id") or None, "received": False if (typ in ("entrata", "spesa") and b.get("received") is False) else True, "to_owner": _owner(b.get("to_owner")) if typ == "giro" else None}
     if typ == "giro" and row["to_owner"] == row["owner"]:
         raise ValueError("Il giroconto deve andare tra due persone diverse.")
     await asyncio.to_thread(db.upsert_rows, "movements", [row])
@@ -255,7 +255,7 @@ async def api_apply_recurring(request: Request):
 
 @_guarded
 async def api_receive_all(request: Request):
-    """Segna come arrivate tutte le entrate attese del mese."""
+    """Segna come arrivate tutte le entrate attese del mese (le spese in attesa restano da segnare una per una)."""
     b = await _body(request)
     month = _month(b.get("month"))
     movs = await asyncio.to_thread(db.load_table, "movements")
