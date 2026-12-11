@@ -5,11 +5,23 @@ spesa del mese = saldi totali a inizio mese + entrate (+/- giroconti tra persone
 Le valute estere (sterline, dollari) e i buoni pasto sono convertiti in euro con i valori del mese, sia
 a inizio che a fine mese, così le variazioni del cambio non finiscono tra le spese.
 """
+import re
+
 OWNERS = ("sergio", "laura", "insieme")
 KINDS = ("banca", "contanti", "da_parte")
 CURS = ("EUR", "GBP", "USD", "BUONI")
 RATE_FIELD = {"GBP": "fx_gbp", "USD": "fx_usd", "BUONI": "fx_buoni"}
 DEFAULT_RATE = {"GBP": 1.0, "USD": 1.0, "BUONI": 7.0}
+
+
+_GENERIC = {"salvadanaio", "conto", "risparmi", "risparmio", "fisso", "carta"}
+
+
+def _linked(acc_name: str, label: str) -> bool:
+    """True se l'etichetta dell'accantonato (es. 'per Martina') riguarda questo conto (es. 'Salvadanaio Martina')."""
+    toks = [t for t in re.findall(r"[a-zà-ÿ]{4,}", str(acc_name or "").lower()) if t not in _GENERIC]
+    lab = str(label or "").lower()
+    return bool(lab) and any(t in lab for t in toks)
 
 
 def prev_month(m: str) -> str:
@@ -54,6 +66,7 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
     per = {o: zero() for o in OWNERS}
     kinds = {k: 0.0 for k in KINDS}
     banks = 0.0
+    res_list = []
     accs = []
     for a in accounts:
         now = _balance(snaps, a["id"], month)
@@ -65,7 +78,10 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
         o = a.get("owner") if a.get("owner") in OWNERS else "insieme"
         per[o]["start"] += before[0] * k_prev
         per[o]["end"] += now[0] * k_now
-        per[o]["reserved"] += min(max(_num(a.get("reserved")), 0.0), max(now[0], 0.0)) * k_now
+        res_eur = min(max(_num(a.get("reserved")), 0.0), max(now[0], 0.0)) * k_now
+        per[o]["reserved"] += res_eur
+        if res_eur > 0:
+            res_list.append((a["id"], a.get("reserved_label"), res_eur))
         kd = a.get("kind") if a.get("kind") in KINDS else "banca"
         kinds[kd] += now[0] * k_now
         ib = a.get("in_banks")  # None = automatico: contano i conti in banca
@@ -78,6 +94,9 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
             per[o]["savings"] += delta
         accs.append({"id": a["id"], "now": now[0], "cur": now[1], "prev": before[0], "prev_cur": before[1],
                      "explicit": explicit, "eur": now[0] * k_now})
+    names = {a["id"]: a.get("name") for a in accounts}
+    for x in accs:  # soldi accantonati in altri conti che "appartengono" a questo (es. 3.000 € in Sella per Martina)
+        x["extra"] = sum(e for rid, lab, e in res_list if rid != x["id"] and _linked(names.get(x["id"]), lab))
     for mv in movs:
         if mv.get("month") != month:
             continue

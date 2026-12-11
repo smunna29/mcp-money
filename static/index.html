@@ -176,7 +176,7 @@ function balancesCard(m,r){
     let cs=null;if(!isB){cs=sel([["EUR","€"],["GBP","£"],["USD","$"]],cur);cs.className="cs";cs.setAttribute("aria-label","Valuta di "+a.name);curs[a.id]=cs}
     let delta=null;
     if(s&&s.explicit&&r&&r.ready){const k=x=>r.rates[x]||1;delta=s.now*k(s.cur)-s.prev*k(s.prev_cur)}
-    c.append(h("div",{class:"row"},h("div",{class:"nm"},a.name,badge(a.owner),h("small",{},KL[a.kind]||"",(a.reserved>0?" · di cui "+fmt(a.reserved)+" "+(a.reserved_label||"accantonati"):""),(s?" · prima: "+fmtC(s.prev,s.prev_cur):""),delta!=null?" · ":"",delta!=null?h("span",{class:cl(delta)},sgn(delta)):null)),cs,isB?h("span",{class:"mut"},"n°"):null,inp))}
+    c.append(h("div",{class:"row"},h("div",{class:"nm"},a.name,badge(a.owner),h("small",{},KL[a.kind]||"",(a.reserved>0?" · di cui "+fmt(a.reserved)+" "+(a.reserved_label||"accantonati"):""),(s&&s.extra>0?" · totale con i soldi accantonati in altri conti: "+fmt(s.eur+s.extra):""),(s?" · prima: "+fmtC(s.prev,s.prev_cur):""),delta!=null?" · ":"",delta!=null?h("span",{class:cl(delta)},sgn(delta)):null)),cs,isB?h("span",{class:"mut"},"n°"):null,inp))}
   const foreign=list.some(a=>a.currency==="GBP"||a.currency==="USD"),hasB=list.some(a=>a.currency==="BUONI"),rin={};
   for(const[f,code,lbl,hint]of RATES){
     if(code==="BUONI"?!hasB:!foreign)continue;
@@ -245,7 +245,7 @@ function viewAnno(){
     flow("Entrate",r=>r.per[o].income,{year:yo.income,cls:()=>"pos"});flow("Spese",r=>r.per[o].spent,{year:yo.spent,cls:()=>"neg"});flow("Da parte",r=>r.per[o].saved,{year:yo.saved,fmt:sgn,cls:v=>cl(v)})}
   rows.push({sec:"Saldi dei conti"});
   for(const a of d.accounts){
-    const vals=keys.map(k=>{const r=R(k),x=r&&r.accounts.find(z=>z.id===a.id);return x&&x.explicit?{v:x.now,txt:fmtC(x.now,x.cur)}:{v:null}});
+    const vals=keys.map(k=>{const r=R(k),x=r&&r.accounts.find(z=>z.id===a.id);return x&&x.explicit?(x.extra>0&&x.cur==="EUR"?{v:x.now+x.extra,txt:fmtC(x.now+x.extra,x.cur)}:{v:x.now,txt:fmtC(x.now,x.cur)}):{v:null}});
     const last=[...vals].reverse().find(c=>c.v!=null);
     if(!last&&a.active===false)continue;
     rows.push({label:a.name,cells:vals,year:last?last.v:null,yearTxt:last?last.txt:null,fmt:v=>fmt(v)})}
