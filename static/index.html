@@ -125,13 +125,16 @@ function summaryCard(r){
   const d0=st.d,act0=d0.accounts.filter(a=>a.active!==false),main=act0.find(a=>a.quick&&a.owner==="sergio")||act0.find(a=>a.quick)||act0.find(a=>a.owner==="sergio"&&/sella/i.test(a.name))||act0.find(a=>a.owner==="sergio"&&a.kind==="banca");
   const mx=main&&r.accounts.find(z=>z.id===main.id),ps=r.per.sergio;
   const fcS=ps.saved+ps.pending-ps.pending_out,fcT=t.saved+t.pending-t.pending_out,hasS=ps.pending>0.005||ps.pending_out>0.005,hasT=t.pending>0.005||t.pending_out>0.005;
-  const tot=tile(prov?"Totale adesso":"Totale a fine mese",fmt(t.end),"");
-  const bank=tile("Saldi banche",fmt(r.banks),"");
+  const pl=r.per.laura,fcL=pl.saved+pl.pending-pl.pending_out,hasL=pl.pending>0.005||pl.pending_out>0.005;
   c.append(h("div",{class:"tiles"},
-    mx?tile("Saldo mio",fmt(mx.eur-(main.reserved||0)),""):tot,
-    mx?(hasS?tile("Messo da parte (previsto)",sgn(fcS),cl(fcS)):tile("Messo da parte (mio)",sgn(ps.saved),cl(ps.saved))):(hasT?tile("Messo da parte (previsto)",sgn(fcT),cl(fcT)):tile("Messo da parte",sgn(t.saved),cl(t.saved))),
-    mx?tot:null,mx?bank:null,
-    tile(prov?"Entrate arrivate":"Entrate",fmt(t.income),"pos"),tile(prov?"Spese finora":"Spese del mese",fmt(t.spent),t.spent>=0?"neg":"pos")));
+    tile("Saldo mio",fmt(mx?mx.eur-(main.reserved||0):ps.end-ps.reserved),""),
+    hasS?tile("Messo da parte (previsto)",sgn(fcS),cl(fcS)):tile("Messo da parte",sgn(ps.saved),cl(ps.saved)),
+    tile("Saldo Laura",fmt(pl.bank_end),""),
+    hasL?tile("Messo da parte Laura (previsto)",sgn(fcL),cl(fcL)):tile("Messo da parte Laura",sgn(pl.saved),cl(pl.saved)),
+    tile("Saldo banche",fmt(r.banks),""),
+    tile(prov?"Spese mie finora":"Spese mie",fmt(ps.spent),ps.spent>=0?"neg":"pos")));
+  c.append(h("div",{class:"sub"},(prov?"Totale adesso ":"Totale a fine mese ")+fmt(t.end)+" · entrate "+(prov?"arrivate ":"")+fmt(t.income)+" · spese di tutti "+fmt(t.spent)));
+  if(hasL)c.append(h("div",{class:"sub"},"Laura, messo da parte ora: ",h("b",{class:cl(pl.saved)},sgn(pl.saved)),(pl.pending>0.005?" + entrate in arrivo "+fmt(pl.pending):""),(pl.pending_out>0.005?" − spese da pagare "+fmt(pl.pending_out):"")," = previsto."));
   if(mx&&hasS)c.append(h("div",{class:"sub"},"Messo da parte ora: ",h("b",{class:cl(ps.saved)},sgn(ps.saved)),(ps.pending>0.005?" + entrate in arrivo "+fmt(ps.pending):""),(ps.pending_out>0.005?" − spese da pagare "+fmt(ps.pending_out):"")," = previsto a fine mese."));
   if(mx)c.append(h("div",{class:"sub"},"Saldi banche = "+main.name+" come lo leggi in banca + i conti in banca di Laura + il salvadanaio (senza contanti e carte)."));
   if(mx&&(main.reserved||0)>0)c.append(h("div",{class:"sub"},"Saldo in banca "+fmt(mx.eur)+" − "+fmt(main.reserved)+" "+(main.reserved_label||"accantonati")));
@@ -258,8 +261,10 @@ function viewAnno(){
   const d=st.d,box=h("div"),keys=Array.from({length:12},(_,i)=>mkey(st.year,i+1)),R=k=>d.months[k];
   const yt=d.year_total;
   box.append(h("div",{class:"card"},h("h3",{},"Anno "+st.year),h("div",{class:"tiles"},
-    tile("Entrate",fmt(yt.income),"pos"),tile("Spese",fmt(yt.spent),"neg"),tile("Messo da parte",sgn(yt.saved),cl(yt.saved)),tile("Totale oggi",fmt(d.current_total),"")),
-    h("div",{class:"sub"},"Entrate − spese = "+sgn(yt.income-yt.spent)+" (solo mesi con saldi inseriti)"),chart(keys)));
+    tile("Entrate",fmt(yt.income),"pos"),tile("Uscite",fmt(yt.spent),"neg"),
+    tile("Messo da parte Io",sgn(d.year_by_owner.sergio.saved),cl(d.year_by_owner.sergio.saved)),tile("Messo da parte Laura",sgn(d.year_by_owner.laura.saved),cl(d.year_by_owner.laura.saved)),
+    tile("Messo da parte Insieme",sgn(d.year_by_owner.insieme.saved),cl(d.year_by_owner.insieme.saved)),tile("Totale adesso",fmt(d.current_total),"")),
+    h("div",{class:"sub"},"Entrate − uscite = "+sgn(yt.income-yt.spent)+" · messo da parte in tutto "+sgn(yt.saved)+" (solo mesi con saldi inseriti)"),chart(keys)));
   const rows=[];const cell=(k,f,cls)=>{const r=R(k);return r&&r.ready?{v:f(r),cls}:{v:null}};
   const flow=(label,f,o)=>rows.push({label,cells:keys.map(k=>cell(k,f)),year:o.year,fmt:o.fmt||fmt,cls:o.cls,b:o.b});
   rows.push({sec:"Totale famiglia"});
