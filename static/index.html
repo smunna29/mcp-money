@@ -43,7 +43,7 @@ table.pp tr.tot td{font-weight:800}
 .badge{display:inline-block;font-size:.68rem;padding:1px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);margin-left:4px;vertical-align:middle;font-weight:600}
 .badge.laura{background:rgba(236,72,153,.15);color:#ec4899}.badge.insieme{background:rgba(251,191,36,.16);color:var(--warn)}
 input,select{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:8px 10px;width:100%}
-.sub.ex{font-size:.74rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:3px 0}.sub.ex b{color:var(--ink);font-weight:600}
+.sub.ex{font-size:.7rem;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:3px 0}.sub.ex b{color:inherit;font-weight:500}.sub.ex b.pos{color:var(--pos)}.sub.ex b.neg{color:var(--neg)}.sub.ex b.warn{color:var(--warn)}
 .st{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 8px;border-radius:999px;margin-top:2px}.st.wait{background:rgba(251,191,36,.18);color:var(--warn)}.st.ok{background:var(--accent-soft);color:var(--pos)}
 .row input.amt{width:110px;text-align:right}.row select.cs{width:60px;padding:8px 2px}
 label.f{display:block;font-size:.8rem;color:var(--muted);margin:10px 0 3px}
@@ -136,29 +136,29 @@ function summaryCard(r){
     tile(prov?"Spese mie finora":"Spese mie",fmt(ps.spent),ps.spent>=0?"neg":"pos")));
   const inB=a=>a.in_banks===true||(a.in_banks==null&&a.kind==="banca"),accOf=x=>d0.accounts.find(z=>z.id===x.id);
   const f0=n=>String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g,".")+(n<-.5?"":""),sg0=n=>(n<-.5?"−":"+")+f0(n),sh=n=>{const w=String(n).replace(/^Salvadanaio\s+/i,"").split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0].toUpperCase()).join(""):(w[0]||"")};
-  if(mx)c.append(h("div",{class:"sub ex"},h("b",{},"Mio")," = "+main.name+" "+f0(mx.eur)+((main.reserved||0)>0?" − "+f0(main.reserved)+" "+sh((main.reserved_label||"accantonati").replace(/^per\s+/i,"")):"")));
+  if(mx)c.append(h("div",{class:"sub ex"},"Saldo mio = "+main.name+" "+f0(mx.eur)+((main.reserved||0)>0?" − "+f0(main.reserved)+" "+sh((main.reserved_label||"accantonati").replace(/^per\s+/i,"")):"")));
   const lb=r.accounts.filter(x=>{const a=accOf(x);return a&&a.owner==="laura"&&a.kind==="banca"&&Math.abs(x.eur)>.005});
-  if(lb.length)c.append(h("div",{class:"sub ex"},h("b",{},"Laura")," = "+lb.map(x=>sh(accOf(x).name)+" "+f0(x.eur)).join(" + ")));
+  if(lb.length)c.append(h("div",{class:"sub ex"},"Saldo Laura = "+lb.map(x=>sh(accOf(x).name)+" "+f0(x.eur)).join("\u2009+\u2009")));
   if(mx){const parts=[];let lau=0;for(const x of r.accounts){const a=accOf(x);if(!a||!inB(a)||Math.abs(x.eur)<.005)continue;if(a.owner==="laura")lau+=x.eur;else parts.push(sh(a.name)+" "+f0(x.eur))}
     if(Math.abs(lau)>.005)parts.push("Laura "+f0(lau));
-    c.append(h("div",{class:"sub ex"},h("b",{},"Banche")," = "+parts.join(" + ")))}
+    c.append(h("div",{class:"sub ex"},"Saldo banche = "+parts.join("\u2009+\u2009")))}
   if(t.pending_out>0.005)c.append(h("div",{class:"sub"},"🧾 Spese da pagare: ",h("b",{class:"neg"},fmt(t.pending_out)),"."));
   if(hasT)c.append(h("div",{class:"sub ex"},"Totale previsto a fine mese: circa ",h("b",{},fmt(t.end+t.pending-t.pending_out))));
   {const ks=Object.keys(d0.months).filter(k=>k<=st.month&&k.slice(0,4)===st.month.slice(0,4)&&d0.months[k].ready).sort(),n=ks.length;
     if(n>=1){const sum=ks.reduce((a,k)=>a+d0.months[k].per.sergio.saved,0);
-      c.append(h("div",{class:"sub ex"},h("b",{},"Media mia: "),h("b",{class:cl(sum)},sg0(sum/n)+" €/mese")," · "+n+(n===1?" mese ":" mesi ")+sg0(sum)+" €"));
+      c.append(h("div",{class:"sub ex"},"Media mia: ",h("b",{class:cl(sum)},sg0(sum/n)+" €/mese")," · "+n+(n===1?" mese ":" mesi ")+sg0(sum)+" €"));
       if(hasS)c.append(h("div",{class:"sub ex"},"Con il previsto: ",h("b",{class:cl(sum-ps.saved+fcS)},sg0((sum-ps.saved+fcS)/n)+" €/mese")))}}
-  c.append(h("div",{class:"sub ex"},"Spese segnate "+fmt(t.big)+" · non segnate ",h("b",{class:t.rest<0?"warn":""},fmt(t.rest))));
+  c.append(h("div",{class:"sub ex"},"Spese segnate "+fmt(t.big)+" · non segnate ",h("b",{class:t.rest<0?"warn":"neg"},fmt(t.rest))));
   if(t.rest<-0.005)c.append(h("div",{class:"sub warn"},"⚠ Le spese segnate superano quelle calcolate: controlla saldi, entrate o giroconti."));
   const tb=h("table",{class:"pp"},h("tr",{},h("th",{}),h("th",{},"Entrate"),h("th",{},"Spese"),h("th",{},"Da parte")));
   for(const o of OWN){const p=r.per[o];if(Math.abs(p.start)+Math.abs(p.end)+Math.abs(p.income)<.005)continue;if(o==="insieme"&&Math.abs(p.income)+Math.abs(p.spent||0)+Math.abs(p.saved)<.005)continue;
     tb.append(h("tr",{},h("td",{},ON[o]),h("td",{class:"pos"},fmt(p.income)),h("td",{class:p.spent>=0?"neg":"pos"},fmt(p.spent)),h("td",{class:cl(p.saved)},sgn(p.saved))))}
   tb.append(h("tr",{class:"tot"},h("td",{},"Totale"),h("td",{class:"pos"},fmt(t.income)),h("td",{class:t.spent>=0?"neg":"pos"},fmt(t.spent)),h("td",{class:cl(t.saved)},sgn(t.saved))));
   c.append(tb);
-  for(const x of r.accounts){if(!(x.extra>0))continue;const ac=d0.accounts.find(z=>z.id===x.id);if(ac)c.append(h("div",{class:"sub ex"},"🐷 "+ac.name+": ",h("b",{},fmt(x.eur+x.extra))," ("+f0(x.eur)+" + "+f0(x.extra)+")"))}
+  for(const x of r.accounts){if(!(x.extra>0))continue;const ac=d0.accounts.find(z=>z.id===x.id);if(ac)c.append(h("div",{class:"sub ex"},"🐷 "+ac.name+": ",h("b",{class:"pos"},fmt(x.eur+x.extra))," ("+f0(x.eur)+" + "+f0(x.extra)+")"))}
   if(t.excluded>0.005)c.append(h("div",{class:"sub"},"🚫 Escluso dalle spese (non è spesa): "+fmt(t.excluded)));
   if(Math.abs(t.savings)>0.005)c.append(h("div",{class:"sub"},"Nei risparmi e salvadanai: ",h("b",{class:cl(t.savings)},sgn(t.savings))," (non incluso nel «messo da parte»)"));
-  const k=r.kinds;c.append(h("div",{class:"sub ex"},"Contanti e carte "+fmt(k.contanti)+" · risparmi "+fmt(k.da_parte)));return c}
+  const k=r.kinds;c.append(h("div",{class:"sub ex"},"Contanti e carte "+fmt(k.contanti)));return c}
 const tile=(l,n,c)=>h("div",{class:"tile"},h("div",{class:"l"},l),h("div",{class:"n "+c},n));
 const prevM=m=>{let y=+m.slice(0,4),mo=+m.slice(5)-1;if(mo<1){mo=12;y--}return mkey(y,mo)};
 function quickCard(m,r){
