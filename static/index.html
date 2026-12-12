@@ -133,26 +133,27 @@ function summaryCard(r){
     hasL?tile("Messo da parte Laura (previsto)",sgn(fcL),cl(fcL)):tile("Messo da parte Laura",sgn(pl.saved),cl(pl.saved)),
     tile("Saldo banche",fmt(r.banks),""),
     tile(prov?"Spese mie finora":"Spese mie",fmt(ps.spent),ps.spent>=0?"neg":"pos")));
-  c.append(h("div",{class:"sub"},(prov?"Totale adesso ":"Totale a fine mese ")+fmt(t.end)+" · entrate "+(prov?"arrivate ":"")+fmt(t.income)+" · spese di tutti "+fmt(t.spent)));
-  if(hasL)c.append(h("div",{class:"sub"},"Laura, messo da parte ora: ",h("b",{class:cl(pl.saved)},sgn(pl.saved)),(pl.pending>0.005?" + entrate in arrivo "+fmt(pl.pending):""),(pl.pending_out>0.005?" − spese da pagare "+fmt(pl.pending_out):"")," = previsto."));
-  if(mx&&hasS)c.append(h("div",{class:"sub"},"Messo da parte ora: ",h("b",{class:cl(ps.saved)},sgn(ps.saved)),(ps.pending>0.005?" + entrate in arrivo "+fmt(ps.pending):""),(ps.pending_out>0.005?" − spese da pagare "+fmt(ps.pending_out):"")," = previsto a fine mese."));
-  if(mx)c.append(h("div",{class:"sub"},"Saldi banche = "+main.name+" come lo leggi in banca + i conti in banca di Laura + il salvadanaio (senza contanti e carte)."));
-  if(mx&&(main.reserved||0)>0)c.append(h("div",{class:"sub"},"Saldo in banca "+fmt(mx.eur)+" − "+fmt(main.reserved)+" "+(main.reserved_label||"accantonati")));
-
-  if(t.pending>0.005)c.append(h("div",{class:"sub"},"⏳ Entrate in arrivo: ",h("b",{class:"pos"},fmt(t.pending)),". Quando aggiorni il saldo ti chiedo se sono arrivate. Se le segni prima che siano nel saldo di Sella, le spese risultano gonfiate."));
+  const inB=a=>a.in_banks===true||(a.in_banks==null&&a.kind==="banca"),accOf=x=>d0.accounts.find(z=>z.id===x.id);
+  if(mx)c.append(h("div",{class:"sub"},h("b",{},"Saldo mio"),` = ${main.name} come lo leggi in banca (${fmt(mx.eur)})`+((main.reserved||0)>0?` − ${fmt(main.reserved)} ${main.reserved_label||"accantonati"}`:"")));
+  const lb=r.accounts.filter(x=>{const a=accOf(x);return a&&a.owner==="laura"&&a.kind==="banca"&&Math.abs(x.eur)>.005});
+  if(lb.length)c.append(h("div",{class:"sub"},h("b",{},"Saldo Laura"),` = ${lb.map(x=>accOf(x).name+" "+fmt(x.eur)).join(" + ")} (senza i conti fissi e i contanti)`));
+  if(mx){const parts=[];let lau=0;for(const x of r.accounts){const a=accOf(x);if(!a||!inB(a)||Math.abs(x.eur)<.005)continue;if(a.owner==="laura")lau+=x.eur;else parts.push(a.name+" "+fmt(x.eur))}
+    if(Math.abs(lau)>.005)parts.push("conti in banca di Laura "+fmt(lau));
+    c.append(h("div",{class:"sub"},h("b",{},"Saldi banche"),` = ${parts.join(" + ")} (senza contanti e carte)`))}
   if(t.pending_out>0.005)c.append(h("div",{class:"sub"},"🧾 Spese da pagare: ",h("b",{class:"neg"},fmt(t.pending_out)),"."));
   if(hasT)c.append(h("div",{class:"sub"},"Totale previsto a fine mese: circa ",h("b",{},fmt(t.end+t.pending-t.pending_out))));
-  if(live&&t.spent>0){const n=new Date(),day=n.getDate(),dim=new Date(n.getFullYear(),n.getMonth()+1,0).getDate();c.append(h("div",{class:"sub"},"≈ "+fmt(t.spent/day)+" al giorno · di questo passo circa "+fmt(t.spent/day*dim)+" a fine mese"))}
+  {const ks=Object.keys(d0.months).filter(k=>k<=st.month&&k.slice(0,4)===st.month.slice(0,4)&&d0.months[k].ready).sort(),n=ks.length;
+    if(n>=1){const sum=ks.reduce((a,k)=>a+d0.months[k].per.sergio.saved,0);
+      c.append(h("div",{class:"sub"},"Media messo da parte (mio): ",h("b",{class:cl(sum)},sgn(sum/n)+" al mese")," · in "+n+(n===1?" mese ":" mesi ")+sgn(sum)+(hasS?" · con il previsto di questo mese: ":""),hasS?h("b",{class:cl(sum-ps.saved+fcS)},sgn((sum-ps.saved+fcS)/n)+" al mese"):null))}}
   c.append(h("div",{class:"sub"},"Spese segnate da te: "+fmt(t.big)+" · altre spese non segnate: ",h("b",{class:t.rest<0?"warn":""},fmt(t.rest))));
   if(t.rest<-0.005)c.append(h("div",{class:"sub warn"},"⚠ Le spese segnate superano quelle calcolate: controlla saldi, entrate o giroconti."));
   const tb=h("table",{class:"pp"},h("tr",{},h("th",{}),h("th",{},"Entrate"),h("th",{},"Spese"),h("th",{},"Da parte")));
-  for(const o of OWN){const p=r.per[o];if(Math.abs(p.start)+Math.abs(p.end)+Math.abs(p.income)<.005)continue;
+  for(const o of OWN){const p=r.per[o];if(Math.abs(p.start)+Math.abs(p.end)+Math.abs(p.income)<.005)continue;if(o==="insieme"&&Math.abs(p.income)+Math.abs(p.spent||0)+Math.abs(p.saved)<.005)continue;
     tb.append(h("tr",{},h("td",{},ON[o]),h("td",{class:"pos"},fmt(p.income)),h("td",{class:p.spent>=0?"neg":"pos"},fmt(p.spent)),h("td",{class:cl(p.saved)},sgn(p.saved))))}
   tb.append(h("tr",{class:"tot"},h("td",{},"Totale"),h("td",{class:"pos"},fmt(t.income)),h("td",{class:t.spent>=0?"neg":"pos"},fmt(t.spent)),h("td",{class:cl(t.saved)},sgn(t.saved))));
   c.append(tb);
-  for(const x of r.accounts){if(!(x.extra>0))continue;const ac=d0.accounts.find(z=>z.id===x.id);if(ac)c.append(h("div",{class:"sub"},"🐷 "+ac.name+": ",h("b",{},fmt(x.eur+x.extra))," ("+fmt(x.eur)+" + "+fmt(x.extra)+" accantonati in altri conti)"))}
+  for(const x of r.accounts){if(!(x.extra>0))continue;const ac=d0.accounts.find(z=>z.id===x.id);if(ac)c.append(h("div",{class:"sub"},"🐷 "+ac.name+": ",h("b",{},fmt(x.eur+x.extra))," ("+fmt(x.eur)+" + "+fmt(x.extra)+")"))}
   if(t.excluded>0.005)c.append(h("div",{class:"sub"},"🚫 Escluso dalle spese (non è spesa): "+fmt(t.excluded)));
-  if(t.reserved>0.005)c.append(h("div",{class:"sub"},"Di cui accantonati (non tuoi): "+fmt(t.reserved)+" → soldi tuoi: ",h("b",{},fmt(t.end-t.reserved))));
   if(Math.abs(t.savings)>0.005)c.append(h("div",{class:"sub"},"Nei risparmi e salvadanai: ",h("b",{class:cl(t.savings)},sgn(t.savings))," (non incluso nel «messo da parte»)"));
   const k=r.kinds;c.append(h("div",{class:"sub"},"Contanti e carte "+fmt(k.contanti)+" · risparmi "+fmt(k.da_parte)));return c}
 const tile=(l,n,c)=>h("div",{class:"tile"},h("div",{class:"l"},l),h("div",{class:"n "+c},n));
