@@ -3,8 +3,9 @@
 messo da parte = variazione dei conti in banca (entrate - spese, senza contanti e salvadanai)
 spesa del mese = entrate arrivate (+/- giroconti tra persone) - messo da parte
 (come nel foglio: Spesa Mia = Stipendio + Assegno Unico - variazione del Saldo mio)
-Le valute estere (sterline, dollari) e i buoni pasto sono convertiti in euro con i valori del mese, sia
-a inizio che a fine mese, così le variazioni del cambio non finiscono tra le spese.
+Le valute estere (sterline, dollari) e i buoni pasto sono convertiti in euro con il cambio di ogni mese
+(saldo di fine mese col cambio del mese, saldo del mese prima col cambio del mese prima), come nel foglio:
+la variazione del cambio finisce quindi nel "messo da parte" e nelle spese, come in "Spesa Laura".
 """
 import re
 
@@ -63,6 +64,7 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
     closed = any(m == month for (_, m) in snaps)
     has_base = any(m <= prev for (_, m) in snaps)
     rates = {c: rate(c, month, fx) for c in RATE_FIELD}
+    rates_prev = {c: rate(c, prev, fx) for c in RATE_FIELD}
     zero = lambda: dict(start=0.0, end=0.0, income=0.0, big=0.0, saved=0.0, giro=0.0, pending=0.0, pending_out=0.0, bank_end=0.0, reserved=0.0, savings=0.0, excluded=0.0)
     per = {o: zero() for o in OWNERS}
     kinds = {k: 0.0 for k in KINDS}
@@ -73,9 +75,12 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
         now = _balance(snaps, a["id"], month)
         if now is None:
             continue
-        before = _balance(snaps, a["id"], prev) or now  # conto nuovo: si assume aperto con questo saldo
+        before = _balance(snaps, a["id"], prev)
+        new_acc = before is None
+        before = before or now  # conto nuovo: si assume aperto con questo saldo
         explicit = (a["id"], month) in snaps
-        k_now, k_prev = rates.get(now[1], 1.0), rates.get(before[1], 1.0)
+        k_now = rates.get(now[1], 1.0)
+        k_prev = k_now if new_acc else rates_prev.get(before[1], 1.0)
         o = a.get("owner") if a.get("owner") in OWNERS else "insieme"
         per[o]["start"] += before[0] * k_prev
         per[o]["end"] += now[0] * k_now
@@ -131,7 +136,7 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
     tot["spent"] = tot["income"] + tot["giro"] - tot["saved"] - tot["excluded"] if ready else None
     tot["rest"] = (tot["spent"] - tot["big"]) if ready else None
     reason = "no_snapshot" if not closed else ("no_base" if not has_base else None)
-    return {"month": month, "closed": closed, "ready": ready, "reason": reason, "rates": rates,
+    return {"month": month, "closed": closed, "ready": ready, "reason": reason, "rates": rates, "rates_prev": rates_prev,
             "per": per, "total": tot, "kinds": kinds, "banks": banks, "accounts": accs}
 
 
