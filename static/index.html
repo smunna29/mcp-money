@@ -109,10 +109,11 @@ function viewMese(){
   if(!d.accounts.length){box.append(h("div",{class:"card"},h("h3",{},"👋 Iniziamo"),h("p",{class:"sub"},"Prima di tutto servono i tuoi conti. Poi, a fine mese, scrivi solo i saldi: il resto lo calcolo io."),h("div",{class:"acts"},h("button",{class:"btn pri",onclick:e=>seedMine(e.target)},"Crea i conti di Sergio e Laura"),h("button",{class:"btn",onclick:()=>setTab("conti")},"Li aggiungo io"))));return box}
   const r=d.months[m];
   if(m===nowM())box.append(quickCard(m,r));
-  if(r){box.append(summaryCard(r))}
+  const showMov=r&&!(r.closed&&!r.ready&&r.reason==="no_base"&&d.months[prevM(m)]===undefined);
+  if(r){box.append(summaryCard(r));if(showMov)box.append(movCard("entrata",m))}
   else box.append(h("div",{class:"card"},h("h3",{},"Saldi di partenza"),h("p",{class:"sub"},"Questo è il mese da cui si parte: inserisci i saldi di fine "+MESI[+m.slice(5)-1]+" "+m.slice(0,4)+". Dal mese dopo calcolo entrate e spese.")));
   box.append(balancesCard(m,r));
-  if(r&&!(r.closed&&!r.ready&&r.reason==="no_base"&&d.months[prevM(m)]===undefined))box.append(movCard("entrata",m),movCard("spesa",m),movCard("giro",m),movCard("escluso",m));
+  if(showMov)box.append(movCard("spesa",m),movCard("giro",m),movCard("escluso",m));
   return box}
 function summaryCard(r){
   const c=h("div",{class:"card"});c.append(h("h3",{},"Riepilogo del mese"));
@@ -133,7 +134,7 @@ function summaryCard(r){
     tile("Saldo Laura",fmt(pl.bank_end),""),
     hasL?tile("Messo da parte Laura (previsto)",sgn(fcL),cl(fcL)):tile("Messo da parte Laura",sgn(pl.saved),cl(pl.saved)),
     tile("Saldo banche",fmt(r.banks),""),
-    tile(prov?"Spese mie finora":"Spese mie",fmt(ps.spent),ps.spent>=0?"neg":"pos")));
+    tile(hasS||hasL?"Messo da parte insieme (previsto)":"Messo da parte insieme",sgn(fcS+fcL),cl(fcS+fcL))));
   const inB=a=>a.in_banks===true||(a.in_banks==null&&a.kind==="banca"),accOf=x=>d0.accounts.find(z=>z.id===x.id);
   const f0=n=>String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g,".")+(n<-.5?"":""),sg0=n=>(n<-.5?"−":"+")+f0(n),sh=n=>{const w=String(n).replace(/^Salvadanaio\s+/i,"").split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0].toUpperCase()).join(""):(w[0]||"")};
   if(mx)c.append(h("div",{class:"sub ex"},"Saldo mio = "+main.name+" "+f0(mx.eur)+((main.reserved||0)>0?" − "+f0(main.reserved)+" "+sh((main.reserved_label||"accantonati").replace(/^per\s+/i,"")):"")));
