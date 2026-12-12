@@ -299,15 +299,23 @@ function viewAnno(){
   tb.append(body);box.append(h("div",{class:"tw"},tb),h("p",{class:"sub"},"Scorri la tabella di lato per vedere tutti i mesi. Le colonne \"Anno\" sommano i mesi calcolati; per i saldi è l'ultimo inserito."));
   return box}
 function chart(keys){
-  const d=st.d,W=320,H=120,pad=16,vals=keys.map(k=>{const r=d.months[k];return r&&r.ready?r.total:null});
-  const mx=Math.max(1,...vals.filter(Boolean).flatMap(t=>[t.income,Math.max(0,t.spent)]));
-  if(!vals.some(Boolean))return h("div",{class:"empty"},"Il grafico appare quando inserisci i saldi di almeno due mesi.");
-  const NS="http://www.w3.org/2000/svg",s=document.createElementNS(NS,"svg");s.setAttribute("viewBox",`0 0 ${W} ${H+14}`);s.setAttribute("width","100%");s.setAttribute("role","img");s.setAttribute("aria-label","Entrate e spese per mese");
-  const bw=(W-pad)/12;
-  const rect=(x,y,w,hh,f)=>{const r=document.createElementNS(NS,"rect");r.setAttribute("x",x);r.setAttribute("y",y);r.setAttribute("width",w);r.setAttribute("height",Math.max(0,hh));r.setAttribute("rx",2);r.setAttribute("fill",f);s.append(r)};
-  vals.forEach((t,i)=>{const x=pad/2+i*bw;if(t){const a=t.income/mx*(H-6),b=Math.max(0,t.spent)/mx*(H-6);rect(x+1,H-a,bw/2-2,a,"var(--pos)");rect(x+bw/2,H-b,bw/2-2,b,"var(--neg)")}
-    const tx=document.createElementNS(NS,"text");tx.setAttribute("x",x+bw/2);tx.setAttribute("y",H+11);tx.setAttribute("text-anchor","middle");tx.setAttribute("font-size","8");tx.setAttribute("fill","var(--muted)");tx.textContent=MS[i][0];s.append(tx)});
-  const wrap=h("div",{},s,h("div",{class:"sub"},h("span",{class:"pos"},"■ entrate  "),h("span",{class:"neg"},"■ spese")));return wrap}
+  const d=st.d,W=360,top=16,bot=22,Hp=150,vals=keys.map(k=>{const r=d.months[k];return r&&r.ready?r.total.saved:null});
+  if(!vals.some(v=>v!=null))return h("div",{class:"empty"},"Il grafico appare quando inserisci i saldi di almeno due mesi.");
+  const up=Math.max(1,...vals.filter(v=>v!=null)),dn=Math.max(0,...vals.filter(v=>v!=null).map(v=>-v));
+  const unit=Hp/(up+dn),zy=top+up*unit,H=top+Hp+bot+10;
+  const NS="http://www.w3.org/2000/svg",s=document.createElementNS(NS,"svg");s.setAttribute("viewBox",`0 0 ${W} ${H}`);s.setAttribute("width","100%");s.setAttribute("role","img");s.setAttribute("aria-label","Messo da parte insieme, mese per mese");
+  const mk=(tag,a)=>{const e=document.createElementNS(NS,tag);for(const[k,v]of Object.entries(a))e.setAttribute(k,v);s.append(e);return e};
+  const bw=(W-8)/12,cw=Math.min(bw-6,22),short=v=>{const a=Math.abs(v),t=a>=1000?(a/1000).toFixed(1).replace(".",",")+"k":String(Math.round(a));return(v<0?"−":"+")+t};
+  mk("line",{x1:4,x2:W-4,y1:zy,y2:zy,stroke:"var(--bd)","stroke-width":1});
+  vals.forEach((v,i)=>{const cx=4+i*bw+bw/2,live=keys[i]===nowM();
+    if(v!=null){const hh=Math.max(1.5,Math.abs(v)*unit),y=v>=0?zy-hh:zy;
+      mk("rect",{x:cx-cw/2,y,width:cw,height:hh,rx:3,fill:v>=0?"var(--pos)":"var(--neg)",opacity:live?.55:1});
+      const t=mk("text",{x:cx,y:v>=0?y-3:y+hh+9,"text-anchor":"middle","font-size":8,"font-weight":600,fill:v>=0?"var(--pos)":"var(--neg)"});t.textContent=short(v)}
+    const m=mk("text",{x:cx,y:H-4,"text-anchor":"middle","font-size":8.5,fill:live?"var(--ink)":"var(--muted)","font-weight":live?700:400});m.textContent=MS[i].slice(0,3)});
+  const ok=vals.filter(v=>v!=null&&v>=0).length,ko=vals.filter(v=>v!=null&&v<0).length,live=keys.includes(nowM())&&vals[keys.indexOf(nowM())]!=null;
+  return h("div",{},h("div",{class:"sub"},h("b",{},"Messo da parte insieme, mese per mese")),s,
+    h("div",{class:"sub"},h("span",{class:"pos"},"■ messo da parte (+) "),h("span",{class:"neg"},"■ andati in rosso (−)")),
+    h("div",{class:"sub"},"Mesi in verde: ",h("b",{class:"pos"},String(ok)),(ko?[" · in rosso: ",h("b",{class:"neg"},String(ko))]:""),live?" · il mese in corso è più chiaro: cambia finché non arriva tutto":""))}
 
 /* ---------- CONTI ---------- */
 const QUICK=[["Conto corrente","banca","EUR"],["Contanti","contanti","EUR"],["Carta prepagata","contanti","EUR"],["Buoni pasto","contanti","BUONI"],["Risparmi","da_parte","EUR"],["Conto in sterline","banca","GBP"]];
