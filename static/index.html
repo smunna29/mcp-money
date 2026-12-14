@@ -83,7 +83,7 @@ st.month=LS.get("ca_month")||nowM(); if(+st.month.slice(0,4)) st.year=+st.month.
 const $=s=>document.querySelector(s), main=$("#main"), dlg=$("#dlg");
 function h(tag,attrs,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{})){if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?"":v)}
   (function add(l){for(const c of l){if(Array.isArray(c))add(c);else if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(String(c)))}})(kids);return e}
-const fmt=(n,cur)=>n==null||isNaN(n)?"–":Number(n).toLocaleString("it-IT",{style:"currency",currency:cur||"EUR"});
+const fmt=(n,cur)=>{if(n==null||isNaN(n))return"–";const v=Math.round(Math.abs(Number(n))*100)/100,p=v.toFixed(2).split("."),c=cur||"EUR";return(n<0&&v>0?"-":"")+p[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")+","+p[1]+"\u00a0"+({EUR:"€",GBP:"£",USD:"$"}[c]||c)};
 const sgn=(n)=>n==null?"–":(n>0?"+":"")+fmt(n);
 const cl=(n,inv)=>n==null||Math.abs(n)<.005?"mut":((n>0)!==!!inv?"pos":"neg");
 function toast(m){const t=h("div",{class:"toast"},m);document.body.append(t);setTimeout(()=>t.remove(),2200)}
