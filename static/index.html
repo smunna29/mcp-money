@@ -138,7 +138,7 @@ function summaryCard(r){
   const inB=a=>a.in_banks===true||(a.in_banks==null&&a.kind==="banca"),accOf=x=>d0.accounts.find(z=>z.id===x.id);
   const f0=n=>String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g,".")+(n<-.5?"":""),sg0=n=>(n<-.5?"−":"+")+f0(n),sh=n=>{const w=String(n).replace(/^Salvadanaio\s+/i,"").split(/\s+/).filter(Boolean);return w.length>1?w.map(x=>x[0].toUpperCase()).join(""):(w[0]||"")};
   if(mx)c.append(h("div",{class:"sub ex"},"Saldo mio = "+main.name+" "+f0(mx.eur)+((main.reserved||0)>0?" − "+f0(main.reserved)+" "+sh((main.reserved_label||"accantonati").replace(/^per\s+/i,"")):"")));
-  const lb=r.accounts.filter(x=>{const a=accOf(x);return a&&a.owner==="laura"&&a.kind==="banca"&&Math.abs(x.eur)>.005});
+  const lb=r.accounts.filter(x=>{const a=accOf(x);return a&&a.owner==="laura"&&a.kind==="banca"&&a.in_banks!==false&&Math.abs(x.eur)>.005});
   if(lb.length)c.append(h("div",{class:"sub ex"},"Saldo Laura = "+lb.map(x=>sh(accOf(x).name)+" "+f0(x.eur)).join("\u2009+\u2009")));
   if(mx){const parts=[];let lau=0;for(const x of r.accounts){const a=accOf(x);if(!a||!inB(a)||Math.abs(x.eur)<.005)continue;if(a.owner==="laura")lau+=x.eur;else parts.push(sh(a.name)+" "+f0(x.eur))}
     if(Math.abs(lau)>.005)parts.push("Laura "+f0(lau));

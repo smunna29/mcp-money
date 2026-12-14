@@ -285,7 +285,9 @@ async def api_import(request: Request):
         ex = by_name.get(name.lower())
         if ex:
             ids[name.lower()] = ex["id"]
-            if "reserved" in a or a.get("quick") or "in_banks" in a:  # aggiorna quota accantonata e conto rapido dei conti già presenti
+            if "reserved" in a or a.get("quick") or "in_banks" in a or a.get("kind") in KINDS:  # aggiorna tipo, quota accantonata e conto rapido dei conti già presenti
+                if a.get("kind") in KINDS:
+                    ex["kind"] = a["kind"]
                 if "reserved" in a:
                     ex["reserved"] = _reserved(a.get("reserved"))
                     ex["reserved_label"] = str(a.get("reserved_label") or "").strip()[:40] or None

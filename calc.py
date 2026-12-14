@@ -94,7 +94,7 @@ def month_report(month, accounts, snaps, fx, movs) -> dict:
         if ib is True or (ib is None and kd == "banca"):
             banks += now[0] * k_now
         delta = now[0] * k_now - before[0] * k_prev
-        if kd == "banca":
+        if kd == "banca" and a.get("in_banks") is not False:  # "Saldo Laura": conti in banca veri, senza i fissi (in_banks = False)
             per[o]["bank_end"] += now[0] * k_now
         if kd == "banca":  # "messo da parte" = variazione dei conti in banca (come nel foglio: Saldo mio / Saldo Laura)
             per[o]["saved"] += delta
