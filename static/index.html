@@ -59,7 +59,7 @@ table.yr th,table.yr td{padding:5px 8px;text-align:right;white-space:nowrap;bord
 table.yr th:first-child,table.yr td:first-child{text-align:left;position:sticky;left:0;background:var(--surf);z-index:1;border-right:1px solid var(--bd);max-width:130px;overflow:hidden;text-overflow:ellipsis}
 table.yr thead th{background:var(--elev);position:sticky;top:0}table.yr thead th:first-child{z-index:2}
 table.yr td.yc,table.yr th.yc{border-left:2px solid var(--accent);font-weight:700}
-table.yr tr.sec td{background:var(--elev);font-weight:700;color:var(--accent);font-size:.72rem;text-transform:uppercase}
+table.yr tr.sec td{background:var(--elev);font-weight:700;color:var(--accent);font-size:.72rem;text-transform:uppercase}table.yr tr.sec td:first-child{background:var(--elev);overflow:visible;max-width:none}
 table.yr tr.b td{font-weight:700}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:.9rem;z-index:50;max-width:90vw}
 .err{background:rgba(248,113,113,.12);border:1px solid var(--neg);color:var(--neg);border-radius:12px;padding:10px;margin-bottom:12px;font-size:.9rem}
@@ -297,7 +297,7 @@ function viewAnno(){
   const tb=h("table",{class:"yr"},h("thead",{},h("tr",{},h("th",{},""),...MS.map(x=>h("th",{},x)),h("th",{class:"yc"},"Anno"))));
   const body=h("tbody");
   for(const r of rows){
-    if(r.sec){body.append(h("tr",{class:"sec"},h("td",{colspan:14},r.sec)));continue}
+    if(r.sec){body.append(h("tr",{class:"sec"},h("td",{},r.sec),h("td",{colspan:13})));continue}
     const tr=h("tr",{class:r.b?"b":""},h("td",{},r.label));
     for(const c of r.cells)tr.append(h("td",{class:c.v==null||c.carried?"mut":(r.cls?r.cls(c.v):""),style:c.carried?"font-style:italic":null},c.v==null?"–":(c.txt||r.fmt(c.v))));
     tr.append(h("td",{class:"yc "+(r.year!=null&&r.cls?r.cls(r.year):"")},r.year==null?"":(r.yearTxt||r.fmt(r.year))));body.append(tr)}
